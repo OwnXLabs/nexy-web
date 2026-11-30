@@ -85,7 +85,7 @@ function renderPill(): void {
     else { text = `<b>Free tier</b> · ${left} of ${now.free!.cap} messages left today${h ? ` · then ${some(h.balance)} credits` : ""}`; if (left <= LOW_FREE && !h) tone = "low"; }
   } else return;
   el.dataset.tone = tone;
-  el.innerHTML = `<span class="ut">${text}</span><a class="ulink" href="${paying ? USAGE : PLANS}">${paying ? "Usage" : "Skip the queue"} &rarr;</a>`;
+  el.innerHTML = `<span class="ut">${text}</span><a class="ulink" href="${paying ? USAGE : PLANS}">${paying ? "Usage" : "Go Premium"} &rarr;</a>`;
 }
 
 // One-time welcome: the credits that came with the account, and what they do
@@ -124,7 +124,7 @@ export async function afterTurn(holder: HTMLElement, before: Usage | null): Prom
   const left = freeLeft(after), day = new Date().toISOString().slice(0, 10);
   if (!fastNow(after) && left !== undefined && left > 0 && left <= WARN_FREE && store.get("warned") !== day) {
     store.set("warned", day);
-    say(`<b>${left} free message${left === 1 ? "" : "s"} left today.</b> They reset at ${resetsAt(after.free!.reset_at)}. Monthly has no daily limit and no queue.<div class="uacts"><a class="btn small" href="${PLANS}">See plans</a>${buyButtons(!!after.credits?.purchases)}</div>`, "free-low");
+    say(`<b>${left} free message${left === 1 ? "" : "s"} left today.</b> They reset at ${resetsAt(after.free!.reset_at)}. Premium has no daily limit and no queue.<div class="uacts"><a class="btn small" href="${PLANS}">See plans</a>${buyButtons(!!after.credits?.purchases)}</div>`, "free-low");
   }
 }
 
@@ -141,14 +141,14 @@ export function capCard(resetAt: number, fallback: string, purchases = false): s
     : esc(fallback);
   return `<div class="feednote ucap" data-free-cap="1"><b>You've used today's ${cap ? `${cap} ` : ""}free messages.</b><p>${when}</p>`
     + acts
-    + `<p class="faint">Monthly: no daily limit and no queue. GPU credits: pay as you go, only for fast-lane messages.</p></div>`;
+    + `<p class="faint">Premium: private inference on NEAR AI, with no daily limit and no queue.</p></div>`;
 }
 
 // While a free-tier reply waits its turn: the way past the queue
 export function queueSkip(holder: HTMLElement): void {
   if (fastNow(now) || holder.querySelector("[data-usage=queue]")) return;
   holder.querySelector(".bub")?.insertAdjacentHTML("afterend",
-    `<div class="faint" data-usage="queue" style="font-size:12px;margin:4px 0 0">Paid plans skip the free queue. <a href="${PLANS}">See plans</a><br>The free tier runs on computers people share. More of them means a shorter wait. <a href="/about#network" target="_blank" rel="noopener">How sharing works</a></div>`);
+    `<div class="faint" data-usage="queue" style="font-size:12px;margin:4px 0 0">Premium skips the queue. <a href="${PLANS}">See plans</a><br>The free tier runs on computers people share. More of them means a shorter wait. <a href="/about#network" target="_blank" rel="noopener">How sharing works</a></div>`);
 }
 export const unqueueSkip = (holder: HTMLElement) => holder.querySelector("[data-usage=queue]")?.remove();
 

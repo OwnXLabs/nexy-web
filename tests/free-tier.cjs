@@ -86,7 +86,7 @@ test('queued on the free tier: the place in the queue, then where it is answered
     await page.locator('#input').press('Enter');
     await page.locator('#thread .wait .wl', { hasText: 'in the queue (2nd)' }).waitFor({ timeout: 20000 });
     const skip = page.locator('.m.ai').last().locator('[data-usage=queue]');
-    assert.equal(await skip.innerText(), 'Paid plans skip the free queue. See plans\nThe free tier runs on computers people share. More of them means a shorter wait. How sharing works');
+    assert.equal(await skip.innerText(), 'Premium skips the queue. See plans\nThe free tier runs on computers people share. More of them means a shorter wait. How sharing works');
     assert.equal(await skip.locator('a').first().getAttribute('href'), '/_auth/plans');
     assert.equal(await skip.locator('a').last().getAttribute('href'), '/about#network');
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'queued-status.png') });
@@ -256,7 +256,7 @@ test('the free tier: what is left under the composer, and one word when 5 are le
     const o = await withMe(b, s.base, [me(12), me(13), me(45), me(46)]);
     await o.page.locator('#usage').waitFor({ timeout: 20000 });
     assert.equal(await o.pill(), 'Free tier · 38 of 50 messages left today');
-    assert.equal(await o.page.locator('#usage .ulink').innerText(), 'Skip the queue →');
+    assert.equal(await o.page.locator('#usage .ulink').innerText(), 'Go Premium →');
     await o.ask('one');
     assert.equal(await o.pill(), 'Free tier · 37 of 50 messages left today');
     assert.equal(await o.page.locator('[data-usage]').count(), 0, 'nothing to say yet');
