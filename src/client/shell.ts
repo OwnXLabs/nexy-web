@@ -613,10 +613,28 @@ function wireMobile(): void {
   addEventListener("resize", sync);
   setInterval(sync, 1000);
   sync();
-  const vh = () => document.documentElement.style.setProperty("--vh", `${innerHeight}px`);
+  // The page is as tall as what can be seen: with a phone's keyboard up that is the part above it, so the
+  // box to type in stays at the bottom, on the keyboard. A phone also slides the page up to show the box;
+  // --vtop puts the bar and the page back where the eye is. A pinch zoom changes neither.
+  const vv = window.visualViewport;
+  let kbd = false;
+  const vh = () => {
+    const root = document.documentElement, flat = !!vv && Math.abs(vv.scale - 1) < 0.01;
+    const h = flat ? vv.height : innerHeight;
+    root.style.setProperty("--vh", `${Math.round(h)}px`);
+    root.style.setProperty("--vtop", `${flat ? Math.max(0, Math.round(vv.offsetTop)) : 0}px`);
+    const up = flat && innerHeight - vv.height > 120;
+    if (up !== kbd) {
+      kbd = up;
+      root.classList.toggle("kbd", up);
+      const th = $("#thread");
+      if (up && th) requestAnimationFrame(() => { th.scrollTop = th.scrollHeight; });
+    }
+  };
   vh();
   addEventListener("resize", vh);
-  window.visualViewport?.addEventListener("resize", vh);
+  vv?.addEventListener("resize", vh);
+  vv?.addEventListener("scroll", vh);
 }
 
 type Cmd = [label: string, key: string, run: () => void];

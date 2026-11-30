@@ -1319,3 +1319,18 @@ body.rail-closed .stage{--lw:0px}
 .uacts .btn,.bub .uacts .btn{text-decoration:none}
 .uacts .btn:disabled{opacity:.45;cursor:not-allowed}
 .usoon{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3)}
+
+/* a phone: the box to type in is a clear shape of its own, and stays on the keyboard */
+@media (max-width:820px){
+  .mbar{top:var(--vtop,0px)}
+  .stage{top:calc(52px + var(--vtop,0px))}
+  .line{border:1px solid var(--line2);border-radius:22px;background:rgba(255,255,255,.1);padding:5px 6px 5px 14px;gap:8px;box-shadow:0 6px 20px rgba(0,0,0,.28);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .line:focus-within{border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.14)}
+  .line textarea{color:#fff}
+  .line textarea::placeholder{color:var(--fg2)}
+  .composer .usage{margin:8px 8px 0}
+  html.kbd .composer{margin-bottom:8px}
+  html.kbd #__demo_banner{display:none!important}
+  .welcome-toast{bottom:124px}
+  html.kbd .welcome-toast{display:none}
+}
