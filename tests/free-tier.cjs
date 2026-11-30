@@ -261,7 +261,7 @@ test('the free tier: what is left under the composer, and one word when 5 are le
     assert.equal(await o.pill(), 'Free tier · 37 of 50 messages left today');
     assert.equal(await o.page.locator('[data-usage]').count(), 0, 'nothing to say yet');
     await o.ask('two');
-    assert.match(await o.last().locator('[data-usage=free-low]').innerText(), /^5 free messages left today\. They reset at 8:00\sAM\. Monthly has no daily limit and no queue\./);
+    assert.match(await o.last().locator('[data-usage=free-low]').innerText(), /^5 free messages left today\. They reset at 8:00\sAM\. Premium has no daily limit and no queue\./);
     assert.equal(await o.page.locator('#usage').getAttribute('data-tone'), 'low');
     if (SHOTS) await o.page.screenshot({ path: path.join(SHOTS, 'usage-free-low.png') });
     await o.ask('three');
