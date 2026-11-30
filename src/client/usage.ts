@@ -132,11 +132,15 @@ export async function afterTurn(holder: HTMLElement, before: Usage | null): Prom
 export function capCard(resetAt: number, fallback: string, purchases = false): string {
   readUsage().catch((e) => console.warn("[nexy] usage not read", e));
   const cap = now?.free?.cap;
-  const when = resetAt > Date.now()
+  const counted = resetAt > Date.now();
+  const acts = `<div class="uacts"><a class="btn small" href="${PLANS}">See plans</a>${buyButtons(purchases || !!now?.credits?.purchases)}</div>`;
+  // a refusal that is not the daily limit (no machine free to answer) carries its own words and no reset time
+  if (!counted && fallback) return `<div class="feednote ucap" data-free-cap="1" data-no-nodes="1"><b>${esc(fallback)}</b>${acts}</div>`;
+  const when = counted
     ? `They reset at ${esc(resetsAt(resetAt))}, in <span data-reset-in="${resetAt}">${esc(resetsIn(resetAt))}</span>.`
     : esc(fallback);
   return `<div class="feednote ucap" data-free-cap="1"><b>You've used today's ${cap ? `${cap} ` : ""}free messages.</b><p>${when}</p>`
-    + `<div class="uacts"><a class="btn small" href="${PLANS}">See plans</a>${buyButtons(purchases || !!now?.credits?.purchases)}</div>`
+    + acts
     + `<p class="faint">Monthly: no daily limit and no queue. GPU credits: pay as you go, only for fast-lane messages.</p></div>`;
 }
 
