@@ -176,6 +176,8 @@ const ROUTE_LINES: Record<string, string> = {
   local: "Answering on Nexy Cloud…",
   own1busy: "The home network is busy, answering on Nexy Cloud…",
 };
+// on Nexy Cloud the paid lane is Premium, and it says what that is
+if (document.documentElement.dataset.place === "cloud") ROUTE_LINES.boost = "Answering on Premium: NEAR AI private inference…";
 
 // Nexy Cloud's free tier: while a reply waits there, where it is in the queue (the gate asks the model network)
 const QUEUE_POLL_MS = 2_000;

@@ -17,11 +17,11 @@ const ENTRY = path.join(__dirname, '..', 'dist', 'server', 'entry.mjs');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const LINES = {
   own1: "Answering on the home network…",
-  boost: 'Answering with cloud boost…',
+  boost: 'Answering on Premium: NEAR AI private inference…',
   local: 'Answering on Nexy Cloud…',
   own1busy: "The home network is busy, answering on Nexy Cloud…",
 };
-const AFTER = { own1: "Answered on the home network.", boost: 'Answered with cloud boost.' };
+const AFTER = { own1: 'Answered on the free home network: not private.', boost: 'Answered on Premium: NEAR AI private inference.' };
 
 // an engine that says where it answers ("via <route>" in the question) a moment before it writes
 function engine() {

@@ -89,7 +89,9 @@ const ANSWERED_ON: Record<string, string> = { boost: "Answered with cloud boost.
 // notice: the server's one-time word on where answers may be made, shown above the answer
 export function answeredOn(msg: HTMLElement, on: string | undefined, notice?: string): void {
   if (notice && !msg.querySelector("[data-network-notice]")) msg.querySelector(".bub")?.insertAdjacentHTML("beforebegin", `<div class="feednote" data-network-notice>${esc(notice)}</div>`);
-  const said = on ? ANSWERED_ON[on] : undefined;
+  const cloud = document.documentElement.dataset.place === "cloud";
+  const said = !on ? undefined : cloud && on === "boost" ? "Answered on Premium: NEAR AI private inference."
+    : cloud && on === "own1" ? "Answered on the free home network: not private." : ANSWERED_ON[on];
   if (!said || msg.querySelector("[data-answered-on]")) return;
   msg.querySelector(".bub")?.insertAdjacentHTML("afterend", `<div class="faint" data-answered-on style="font-size:12px;margin:4px 0 0">${said}</div>`);
 }
