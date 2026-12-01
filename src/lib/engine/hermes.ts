@@ -73,7 +73,7 @@ export function gatewayEngine(url: string, KEY: string = DEFAULT_KEY, name = "ga
           ...(opts?.ticket ? { "x-nexy-ticket": opts.ticket } : {}),
         },
         // vouch for the system message only when the caller says it holds nothing from outside
-        body: JSON.stringify({ model: "nexy", messages, stream: !!onText, ...(opts?.outside === false ? { context_clean: true } : {}), ...(opts?.tz ? { tz: opts.tz } : {}), ...(opts?.model ? { upstream_model: opts.model } : {}) }),
+        body: JSON.stringify({ model: "nexy", messages, stream: !!onText, ...(opts?.outside === false ? { context_clean: true } : {}), ...(opts?.research ? { research: true } : {}), ...(opts?.tz ? { tz: opts.tz } : {}), ...(opts?.model ? { upstream_model: opts.model } : {}) }),
       });
 
       if (!res.ok) {

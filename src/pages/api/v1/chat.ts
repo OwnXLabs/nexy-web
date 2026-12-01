@@ -371,6 +371,9 @@ export const POST: APIRoute = async (ctx) => {
   const asksApp = connectorAsk(String(said ?? ""), history);
   const research = !asksApp && wantsResearch(String(said ?? ""), history);
   const searchFirst = research && !priv && !!chatEngine && searchesWhenTold(chatEngine) ? SEARCH_FIRST : "";
+  // Nexy Engine searches and reads before its first model call when told to: one call on a slow free
+  // machine, not three. A paid turn is left to the model, which picks its own searches.
+  const searchAhead = research && !priv && !!chatEngine && !searchesWhenTold(chatEngine) && !paid;
   const startedAt = Date.now();
   // One line when a turn starts and one when it ends, each with its result, under one id: a turn
   // that stalls shows as a start with no end, and a question that never reached here shows as nothing.
@@ -459,7 +462,7 @@ export const POST: APIRoute = async (ctx) => {
         heard,
         // attached files, mail, an open or fetched page: the agent then holds new routines for the owner
         // and the owner's zone, so a routine the agent makes runs at the owner's local time
-        { outside: pageRead || conn?.outcome === "read" || hasOutside(body), ...(tz ? { tz } : {}), ...(user ? { user } : {}), ...(networkModel(user, paid) ? { model: networkModel(user, paid) } : {}), ...(ticket ? { ticket } : {}), ...(onRoute ? { onRoute } : {}) },
+        { outside: pageRead || conn?.outcome === "read" || hasOutside(body), ...(searchAhead ? { research: true } : {}), ...(tz ? { tz } : {}), ...(user ? { user } : {}), ...(networkModel(user, paid) ? { model: networkModel(user, paid) } : {}), ...(ticket ? { ticket } : {}), ...(onRoute ? { onRoute } : {}) },
       );
       if (faultReply(r.reply)) throw new Error(`${use.id} worded a failure as its reply`);
       // the tools it ran: from the reply where the engine says, else from its own session record

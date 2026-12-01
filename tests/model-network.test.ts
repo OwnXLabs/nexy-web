@@ -111,6 +111,7 @@ test("the engine is asked for the turn's model only when there is one; where it 
   const e = m.gatewayEngine(`http://127.0.0.1:${(srv.address() as any).port}`, "k", "nexy-engine");
   let r = await e.chat("hi", [], "sys", undefined, "s1", undefined, { user: "t01", model: "qwen3-1.7b+own1", ticket: "t01.1795.paid.Sig" });
   assert.equal(got[0].upstream_model, "qwen3-1.7b+own1");
+  assert.equal("research" in got[0], false, "no search ahead unless the turn asks for it");
   assert.equal(got[0].ticket, "t01.1795.paid.Sig", "the gate's ticket goes to the engine with the turn");
   assert.equal(r.answeredOn, "own1");
   on = "boost";
@@ -118,6 +119,8 @@ test("the engine is asked for the turn's model only when there is one; where it 
   assert.equal("upstream_model" in got[1], false, "Own 1 switched off: no model asked for");
   assert.equal(got[1].ticket, undefined, "no ticket, none sent");
   assert.equal(r.answeredOn, "boost");
+  r = await e.chat("news today", [], "sys", undefined, "s1", undefined, { user: "t01", research: true });
+  assert.equal(got[2].research, true, "a research turn tells the engine to search and read before its first model call");
   on = "local";
   r = await e.chat("hi", [], "sys", undefined, "s1");
   assert.equal(r.answeredOn, undefined, "the local model is not mentioned");
