@@ -156,6 +156,17 @@ function systemPrompt(ctx: unknown, priv = false, docs: unknown = null, isEval =
     built?: { what: string; when: string; status: string }[];
     open?: { title?: string; text?: string };
   };
+  // Nexy Cloud, a plain chat (nothing attached, open or built, no projects): the few lines that matter there.
+  // The long form below is written for a machine of the person's own; sent whole with every message it cost a
+  // shared model seconds to read, and its talk of projects and files led small models astray.
+  if (CLOUD && agent && !priv && !self && !docsBlock(docs).length && !String(c.open?.text ?? "").trim() && !c.projects?.length && !c.built?.length) {
+    return [
+      "Answer the question itself, directly. Do not introduce yourself or say what you are unless asked.",
+      "Be brief and concrete. For news, prices, people, companies or anything that changes, search the web",
+      "first and answer from what you found, with the links. If search fails, say so plainly and do not",
+      "fill in current facts from memory. Never invent sources, numbers or activity.",
+    ].join("\n");
+  }
   const lines: string[] = [
     ...(self ? [PLACE] : [WHERE[0], WHO]),
     // without it the model took its training year for today: "SpaceX is a private company", and
