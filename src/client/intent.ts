@@ -115,7 +115,8 @@ const DIAGRAM =
   /\b(flow ?chart|flow ?diagram|diagram|org ?chart|mind ?map|sequence diagram|state machine|swimlane)\b/i;
 
 const TEXT_ANSWER = /\b(tables?|csv|list|summary|email|letter|outline|paragraphs?|poem|checklist|budget|breakdown)\b/i;
-const NOT_A_DELIVERABLE = /\b(app ?store|install|uninstall|what apps|which apps|my apps)\b/i;
+// "your tool list", "the tools you have", "your system prompt" ask about Nexy itself: a question for the chat, not a build
+const NOT_A_DELIVERABLE = /\b(app ?store|install|uninstall|what apps|which apps|my apps|your tools?|tool list|list of (?:your )?tools|tools (?:do )?you (?:have|use)|system prompt|your instructions)\b/i;
 
 // Only these make a request a project (plan, agents, tasks). Anything else short that
 // asks to build something is one deliverable, built directly in minutes.
