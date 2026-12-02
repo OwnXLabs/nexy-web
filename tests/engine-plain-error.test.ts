@@ -24,10 +24,12 @@ import { refusal } from "../src/lib/engine/plain-error.ts";
 const OFFLINE = "The shared Own 1 is offline right now. Try again in a few minutes.";
 const LIMIT = "You have used today's messages on this shared Own 1. They reset at midnight.";
 const DENIED = "This guest code has expired or was revoked. Ask the owner for a new one.";
+const TOO_LONG = "That is too long for the free network. Shorten it, or purchase premium inference for long messages.";
 const routerSaid = (code: number, message: string) => JSON.stringify({ error: { message, type: "router" } });
 
-test("the router's own sentence for 503, 429 and 403 is the words, never its JSON", () => {
-  for (const [code, said, result] of [[503, OFFLINE, "model-offline"], [429, LIMIT, "model-limit"], [403, DENIED, "model-denied"]] as const) {
+test("the router's own sentence for 503, 429, 403 and 413 is the words, never its JSON", () => {
+  for (const [code, said, result] of [[503, OFFLINE, "model-offline"], [429, LIMIT, "model-limit"], [403, DENIED, "model-denied"],
+    [413, TOO_LONG, "model-too-long"]] as const) {
     for (const raw of [`model server ${code}: ${routerSaid(code, said)}`, `llama-swap ${code}: ${routerSaid(code, said)}`,
       `agent gateway upstream failed: model server ${code}: ${routerSaid(code, said)}`]) {
       const r = refusal(new Error(raw));
