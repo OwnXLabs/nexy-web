@@ -262,6 +262,7 @@ type Tg = { enabled?: boolean; connected?: boolean; bot?: string; users?: string
 const TG = "/api/v1/connections/telegram";
 const field = "font:inherit;padding:6px 9px;border-radius:8px;border:1px solid var(--line2,#444);background:transparent;color:inherit;min-width:0";
 async function telegramRow(): Promise<string> {
+  if (inCloud) return "";   // no connections on Nexy Cloud
   let t: Tg;
   try {
     const r = await fetch(TG, { headers: { accept: "application/json" } });

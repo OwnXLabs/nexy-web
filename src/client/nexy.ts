@@ -27,7 +27,7 @@ import { takeoverAsk } from "./takeover";
 import { pickedFor, clearPick, renderedFor, type Picked } from "./pick";
 import { initPrivate, guard, conversation as privateConversation, isPrivate, privateConversationId, noteEphemeralDoc, setPrivate } from "./private";
 import { matchSocial, playSocial } from "./social";
-import { buildsHere, hasApp, hasStudio, here, isBeta, notHereYet, siteHost, imagesOff, onGuestCode, sharedImages, sharedOn, TEXT_ONLY } from "./place";
+import { buildsHere, hasApp, hasStudio, here, inCloud, isBeta, notHereYet, siteHost, imagesOff, onGuestCode, sharedImages, sharedOn, TEXT_ONLY } from "./place";
 import { renderGate } from "./build-gate";
 import { caps, gameBrief, buildKind, taskOf, verdictFor, gateCard, warnsFor, WARN_NOTE, THIN } from "./capability";
 import { initShell, chatRows, wireChatRows, chatDrop, noteUserMessage, projectChanged, onReply, newChat, saveChat, flushChat, restoreChats, refreshChats, exampleRows, wireExamples, viewingExample, nameChat, chatThread, chatHistory, chatProject, setChatProject, chatReady, chatDeleted, currentChatId, engineSlot, chatLastBuild, setChatLastBuild, type ExampleOpen } from "./shell";
@@ -1920,6 +1920,8 @@ function recent<T>(thread: T[]): T[] {
 // The agent's screen slides in once the agent opens its browser for this reply, never on a guess
 // from the wording: a search-only answer left it open on an empty screen.
 function watchBrowsing(chat: string | null, show: () => void): { stop(browsed?: boolean): void } {
+  // Nexy Cloud has no agent screen to slide in: nothing to ask about
+  if (inCloud) return { stop() { /* nothing was started */ } };
   let shown = false, done = false, since = 0, timer = 0;
   const reveal = () => {
     if (shown) return;

@@ -13,4 +13,11 @@ test("Continue is not a search, whatever the last answer said", () => {
 
 test("a short yes to an offered search still searches", () => {
   assert.equal(wantsResearch("yes please", [{ role: "assistant", content: "Want me to search the web for current prices?" }]), true);
+  // what people really typed on Nexy Cloud and got "I cannot provide real-time news" for
+  for (const said of ["tell me what happened with Nvidea yesterday", "do a reseacrh on elecrti cars and give me a detailed report, show tables also",
+    "Who won the most recent Formula 1 race?", "What is the weather in Manila today?", "Show me the news", "what are the headlines"])
+    assert.equal(wantsResearch(said, []), true, said);
+  // plain writing and chat are not searched for
+  for (const said of ["Write a 4-line poem about a lighthouse", "Hi how are you?", "Explain what a heat pump is in three sentences", "tell me what is bitcoin"])
+    assert.equal(wantsResearch(said, []), false, said);
 });

@@ -162,9 +162,12 @@ function systemPrompt(ctx: unknown, priv = false, docs: unknown = null, isEval =
   if (CLOUD && agent && !priv && !self && !docsBlock(docs).length && !String(c.open?.text ?? "").trim() && !c.projects?.length && !c.built?.length) {
     return [
       "Answer the question itself, directly. Do not introduce yourself or say what you are unless asked.",
+      // without the date a model took its training year for today and called "yesterday" the wrong day
+      `Today is ${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}.`,
       "Be brief and concrete. For news, prices, people, companies or anything that changes, search the web",
-      "first and answer from what you found, with the links. If search fails, say so plainly and do not",
-      "fill in current facts from memory. Never invent sources, numbers or activity.",
+      "first and answer from what you found, with the links. You can search: never answer that you have no",
+      "access to current information or that your training stops somewhere. If search fails, say so plainly",
+      "and do not fill in current facts from memory. Never invent sources, numbers or activity.",
     ].join("\n");
   }
   const lines: string[] = [

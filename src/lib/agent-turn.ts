@@ -11,7 +11,10 @@ export function agentSessionKey(who: string, sid: string | undefined, chat: unkn
 
 // Research (search, read pages, cite sources) takes longer than a chat turn: at 90 s a "give me
 // the links" follow-up timed out every time.
-const RESEARCH = /\b(search|research|look(?:ing)? up|google|latest|news|today|this week|current(?:ly)?|recent(?:ly)?|right now|sources?|links?|urls?|citations?|cite|internet|online|web|prices?|how much (?:is|does|are))\b/i;
+// (with the words people use for something that changed lately: "what happened with X yesterday" and "a report
+// on electric cars" were answered from memory, as "I cannot provide real-time news"; and the commonest slips
+// of "research")
+const RESEARCH = /\b(search|research|rese[ae]?c?r?c?h|reasearch|look(?:ing)? up|google|latest|news|headlines?|today|tonight|tomorrow|yesterday|this (?:week|morning|month|year)|last (?:night|week|month|year)|what(?:'s| is| has)? happen(?:ed|ing)|who won|scores?|weather|forecast|stocks?|share price|market|reports?|current(?:ly)?|recent(?:ly)?|right now|sources?|links?|urls?|citations?|cite|internet|online|web|prices?|how much (?:is|does|are))\b/i;
 // opening a page is the slowest thing the agent does
 const BROWSING = /\b(open|pull (?:it |that |them )?up|browser|screen|web ?page|website|site|page|go to|visit|dig deeper|look into)\b/i;
 

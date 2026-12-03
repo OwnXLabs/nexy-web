@@ -1,3 +1,4 @@
+import { inCloud } from "./place";
 import type { Artifact } from "./canvas";
 import { SPECS, NOT_CONNECTED, parseNetwork } from "../lib/social/networks.ts";
 import type { Draft, Network, Slot, SocialState } from "../lib/social/types.ts";
@@ -41,7 +42,8 @@ async function call(path: string, body?: unknown): Promise<Envelope> {
 
 const refresh = () => call("state");
 
-if (typeof window !== "undefined") void refresh().catch(() => undefined);
+// (not on Nexy Cloud, which has no social accounts: the request would only be refused)
+if (typeof window !== "undefined" && !inCloud) void refresh().catch(() => undefined);
 
 export const socialInUse = (): boolean =>
   !!env && (env.state.drafts.length > 0 || env.state.schedule.length > 0);
