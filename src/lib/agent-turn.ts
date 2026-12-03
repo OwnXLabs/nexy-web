@@ -20,11 +20,16 @@ const BROWSING = /\b(open|pull (?:it |that |them )?up|browser|screen|web ?page|w
 
 // A short answer to an offer ("yes", "go on") carries the offer's weight: "yes" to "Want me to
 // pull up the page?" gets the research budget, not the chat budget.
+// a yes to an offer, as people type it
+const YES = /^\s*(?:yes|yeah|yep|yup|ok(?:ay)?|sure|please|go (?:on|ahead)|do (?:it|that)|sounds good|why not)\b/i;
 export function wantsResearch(said: string, history: { role: string; content: string }[]): boolean {
   if (RESEARCH.test(said) || BROWSING.test(said)) return true;
   if (said.trim().length > 40) return false;
   // "Continue" carries on the last answer; it is not a yes to a search that answer offered
   if (/^\s*continue\b/i.test(said)) return false;
+  // only a yes takes the offer's weight: any short message after a news answer was searched for
+  // ("Write a 4-line poem about a lighthouse" read two pages first)
+  if (!YES.test(said)) return false;
   const offer = [...history].reverse().find((t) => t.role === "assistant")?.content ?? "";
   return RESEARCH.test(offer) || BROWSING.test(offer);
 }

@@ -17,6 +17,10 @@ test("a short yes to an offered search still searches", () => {
   for (const said of ["tell me what happened with Nvidea yesterday", "do a reseacrh on elecrti cars and give me a detailed report, show tables also",
     "Who won the most recent Formula 1 race?", "What is the weather in Manila today?", "Show me the news", "what are the headlines"])
     assert.equal(wantsResearch(said, []), true, said);
+  // a short message after a searched answer is not a yes to anything
+  const news = [{ role: "assistant", content: "Here are today's headlines from the search results, with links and sources." }];
+  for (const said of ["Write a 4-line poem about a lighthouse", "Hi", "thanks", "make it shorter"]) assert.equal(wantsResearch(said, news), false, said);
+  for (const said of ["yes", "ok go ahead", "sure, do it"]) assert.equal(wantsResearch(said, [{ role: "assistant", content: "Want me to look up the latest figures?" }]), true, said);
   // plain writing and chat are not searched for
   for (const said of ["Write a 4-line poem about a lighthouse", "Hi how are you?", "Explain what a heat pump is in three sentences", "tell me what is bitcoin"])
     assert.equal(wantsResearch(said, []), false, said);

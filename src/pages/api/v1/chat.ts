@@ -166,8 +166,10 @@ function systemPrompt(ctx: unknown, priv = false, docs: unknown = null, isEval =
       `Today is ${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}.`,
       "Be brief and concrete. For news, prices, people, companies or anything that changes, search the web",
       "first and answer from what you found, with the links. You can search: never answer that you have no",
-      "access to current information or that your training stops somewhere. If search fails, say so plainly",
-      "and do not fill in current facts from memory. Never invent sources, numbers or activity.",
+      "access to current information or that your training stops somewhere. When a page cannot be opened,",
+      "answer from the search results' own titles and summaries and say they are headlines only. Say you",
+      "cannot check only when the search itself returned nothing, and then do not fill in current facts",
+      "from memory. Never invent sources, numbers or activity.",
     ].join("\n");
   }
   const lines: string[] = [
