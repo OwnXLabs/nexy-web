@@ -374,9 +374,10 @@ export const POST: APIRoute = async (ctx) => {
   const asksApp = connectorAsk(String(said ?? ""), history);
   const research = !asksApp && wantsResearch(String(said ?? ""), history);
   const searchFirst = research && !priv && !!chatEngine && searchesWhenTold(chatEngine) ? SEARCH_FIRST : "";
-  // Nexy Engine searches and reads before its first model call when told to: one call on a slow free
-  // machine, not three. A paid turn is left to the model, which picks its own searches.
-  const searchAhead = research && !priv && !!chatEngine && !searchesWhenTold(chatEngine) && !paid;
+  // Nexy Engine searches and reads before its first model call when told to: one call, not three. On a
+  // slow free machine that is most of the wait; on the paid lane, where the model picked its own searches,
+  // three quick calls with two rounds of reading between them still put the first words 14 s away (1 Dec).
+  const searchAhead = research && !priv && !!chatEngine && !searchesWhenTold(chatEngine);
   const startedAt = Date.now();
   // One line when a turn starts and one when it ends, each with its result, under one id: a turn
   // that stalls shows as a start with no end, and a question that never reached here shows as nothing.
