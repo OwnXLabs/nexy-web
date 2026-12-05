@@ -8,6 +8,10 @@ import { refusal } from "./engine/plain-error.ts";
 const AGENT = (process.env.NEXY_AGENT_URL ?? "").replace(/\/+$/, "");
 const KEY = AGENT_KEY;
 const COMPUTER = process.env.NEXY_STUDIOS === "off";
+// On Nexy Cloud (NEXY_BUILDS=1 there) the builder is each account's own engine, reached through the broker by the
+// account's name; the gate lets a build through only with a paid ticket, which goes on with the engine's call.
+const CLOUD = process.env.NEXY_PLACE === "cloud";
+const CLOUD_BUILDS = CLOUD && process.env.NEXY_BUILDS === "1";
 const BOT = "builder";
 const TURN_MS = 1000_000; // the pack stops itself at 900 s
 const MAX_PAGE = 1_500_000;
@@ -20,6 +24,7 @@ const auth = (user: string): Record<string, string> => ({
 
 let known: { ok: boolean; at: number } | null = null;
 export async function builderAvailable(): Promise<boolean> {
+  if (CLOUD) return CLOUD_BUILDS && !!AGENT;  // no health call there: it would start an engine for nobody
   if (!COMPUTER || !AGENT) return false;
   if (known && (known.ok || Date.now() - known.at < 20_000)) return known.ok;
   let ok = false;
@@ -132,10 +137,10 @@ export function pageFrom(messages: any[], reply: string): string {
 
 // ---- one engine turn, streamed
 
-async function turn(prompt: string, user: string, session: string, onTool: (name: string) => void): Promise<string> {
+async function turn(prompt: string, user: string, session: string, onTool: (name: string) => void, ticket = ""): Promise<string> {
   const res = await fetch(`${AGENT}/p/${BOT}/v1/chat/completions`, {
     method: "POST", signal: AbortSignal.timeout(TURN_MS),
-    headers: { ...auth(user), "x-session-id": session },
+    headers: { ...auth(user), "x-session-id": session, ...(ticket ? { "x-nexy-ticket": ticket } : {}) },
     body: JSON.stringify({ model: BOT, stream: true, messages: [{ role: "user", content: prompt }] }),
   });
   if (!res.ok || !res.body) {
@@ -184,12 +189,14 @@ interface Job { who: string; events: BuildEvent[]; subs: Set<(e: BuildEvent) => 
 const JOBS = new Map<string, Job>();
 const KEEP_MS = 30 * 60_000;
 
-export function busy(): boolean {
+// one build at a time: on a computer, for the computer; on Nexy Cloud, for each person
+export function busy(who = ""): boolean {
   for (const [id, j] of JOBS) if (j.done && Date.now() - j.at > KEEP_MS) JOBS.delete(id);
-  return [...JOBS.values()].some((j) => !j.done);
+  return [...JOBS.values()].some((j) => !j.done && (!CLOUD || j.who === who));
 }
 
-export function start(who: string, brief: string, fix = ""): string {
+// engineUser: on Nexy Cloud, the account's name as the gate gives it (the broker picks the engine by it)
+export function start(who: string, brief: string, fix = "", ticket = "", engineUser = ""): string {
   const id = randomUUID();
   const job: Job = { who, events: [], subs: new Set(), done: false, at: Date.now() };
   JOBS.set(id, job);
@@ -198,19 +205,20 @@ export function start(who: string, brief: string, fix = ""): string {
     if (e.type !== "step") { job.done = true; job.at = Date.now(); }
     for (const s of job.subs) s(e);
   };
-  void run(id, brief, fix, emit);
+  void run(id, brief, fix, emit, engineUser, ticket);
   return id;
 }
 
-async function run(id: string, brief: string, fix: string, emit: (e: BuildEvent) => void): Promise<void> {
+async function run(id: string, brief: string, fix: string, emit: (e: BuildEvent) => void, engineUser: string, ticket: string): Promise<void> {
   const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
-  const user = `build-${id.slice(0, 8)}`, session = `build-${id}`;
-  emit({ type: "step", text: "Writing it on this computer" });
+  // on Nexy Cloud the engine is the person's own, named by their account; on a computer a name of the build's own
+  const user = CLOUD ? engineUser : `build-${id.slice(0, 8)}`, session = `build-${id}`;
+  emit({ type: "step", text: CLOUD ? "Writing it" : "Writing it on this computer" });
   let html = "";
   try {
     const reply = await turn(promptFor(brief, fix), user, session, (t) => {
       if (t === "write_file") emit({ type: "step", text: "Saving the page" });
-    });
+    }, ticket);
     html = pageFrom(await messages(user, session), reply);
   } catch (e) {
     console.warn(`[nexy] local build ${id}: ${(e as Error).message}`);

@@ -1052,7 +1052,7 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
   const game = gameBrief(brief);
   const holder = push("ai", again
     ? (again.error ? "Building it again on this computer, and fixing the error it hit…" : "Building it again on this computer…")
-    : "Building that on this computer, not in a datacentre. It will open when it is ready.");
+    : (inCloud ? "Building that now. It will open when it is ready." : "Building that on this computer, not in a datacentre. It will open when it is ready."));
   const gen = generating(titleFor(brief), game ? "game" : "html", "Writing it on this computer", LOCAL_BUILD_MS);
   status(holder, "Starting…", LOCAL_BUILD_MS);
   const t0 = Date.now();
@@ -1061,9 +1061,17 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
   try {
     for (let attempt = 1; attempt <= 2; attempt++) {
       if (attempt === 2) { status(holder, "That version did not pass my checks. Trying once more…"); gen.live("Trying once more"); }
-      const started = await patient(() => api<{ id?: string; error?: string }>("/api/v1/build", {
-        method: "POST", body: JSON.stringify({ brief, fix }),
-      }), retrying(holder, gen));
+      let started: { id?: string; error?: string };
+      try {
+        started = await patient(() => api<{ id?: string; error?: string }>("/api/v1/build", {
+          method: "POST", body: JSON.stringify({ brief, fix }),
+        }), retrying(holder, gen));
+      } catch (e) {
+        // the site's own answer (building comes with a plan, one build at a time, too many in an hour): its words, no second try
+        const said = e instanceof HttpError && (e.status === 403 || e.status === 429) ? String(e.message || "") : "";
+        if (!said || !/[a-z]{3}/i.test(said) || /[{}<>]/.test(said)) throw e;
+        why = said; refused = true; break;
+      }
       if (!started.id) throw new Error(started.error ?? "the builder did not start");
       buildId = `build:local-${started.id}`;
       const r = await followBuild(started.id, (t) => { status(holder, `${t}…`); gen.live(t); });
@@ -1076,12 +1084,12 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
       const g = await renderGate(r.html, buildKind(brief));
       if (!g.ok) { why = fix = g.why; checked = true; idle = !!g.idle; failed(g.why); continue; }
       const secs = Math.round((Date.now() - t0) / 1000);
-      const made = { title: (r.title || titleFor(brief)).replace(/\s+/g, " ").trim().slice(0, 48) || "Your build", meta: `Built on this computer · ${secs}s`, html: r.html };
+      const made = { title: (r.title || titleFor(brief)).replace(/\s+/g, " ").trim().slice(0, 48) || "Your build", meta: `Built on ${here} · ${secs}s`, html: r.html };
       const output = game ? gameArtifact(made) : htmlArtifact({ ...made, url: siteHost });
       output.id = buildId;
       noteBuild({ brief, deliverable: "web_app", id: buildId, outcome: "done" });
       gen.replaceWith(output);
-      push("ai", g.thin ? esc(THIN) : `Done. It is ${ON_RIGHT} and it runs. Built on this computer in ${secs}s.`);
+      push("ai", g.thin ? esc(THIN) : `Done. It is ${ON_RIGHT} and it runs. Built on ${here} in ${secs}s.`);
       window.dispatchEvent(new CustomEvent("nexy:files-changed"));
       saveChat();
       return;
@@ -1097,7 +1105,7 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
       ? `It did not come out working: ${esc(why.split(/[:;]/)[0])}. I tried twice and kept both versions back rather than show you something broken. Try again, or describe it a little differently; this computer’s AI may be too small for it.`
       : checked
       ? "I could not build that well enough to show you. I tried twice and neither version passed my checks, so I kept them back. Try again, or describe it a little differently."
-      : "I could not build that: the builder on this computer did not finish. It usually works on a second try.",
+      : `I could not build that: the builder on ${here} did not finish. It usually works on a second try.`,
       detail, () => void playLocalMake(brief, again));
   } finally {
     settle(holder);

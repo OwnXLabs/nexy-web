@@ -16,7 +16,7 @@ const engines = pickAllowed(Astro.request);
 // speech on this computer is a box feature too (api/v1/voice)
 const voice = local && box && localVoice();
 // building on this computer: the engine's builder, with or without the Own Build studio
-const builder = local && await builderAvailable();
+const builder = (local || cloud) && await builderAvailable();
 const ids = APPS.map((a) => a.id);
 // images made on the shared Own 1 this computer's AI runs on, through the app's router; on Nexy Cloud, on a
 // computer someone shares with it, through its model network

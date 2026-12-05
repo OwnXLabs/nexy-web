@@ -1,0 +1,130 @@
+// Building on Nexy Cloud: the engine's builder writes one page in the asking account's own engine.
+// The page offers it only where the place says so (NEXY_BUILDS=1); the ask goes to the builder under the
+// account's own name with the gate's ticket for that ask; two people build at once, one person one at a
+// time; the page that comes back is shown and named as built on Nexy Cloud. With building off, the ask is
+// answered by the page and reported to the gate by name. The engine is a stand-in.
+// Run after `npm run build`: PLAYWRIGHT_MODULE=<path to playwright> node --test tests/cloud-build.cjs
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+const ENTRY = path.join(__dirname, '..', 'dist', 'server', 'entry.mjs');
+const KEY = 'stand-in-key';
+const TICKET = 'u01.9999999999.paid.abcdefghijkl.0123456789abcdef';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PAGE = '<!doctype html><html><head><title>Bean There Coffee</title><style>body{background:#fff;color:#222;font-family:sans-serif}h1{font-size:2em}</style></head><body><h1>Bean There Coffee</h1><p>A small coffee shop with good coffee, fresh pastries and a quiet corner to read in. Come by for a flat white, an espresso or a filter coffee, and stay as long as you like.</p><p>[Your address] · [Opening hours]</p><button onclick="this.textContent=\'See you soon\'">Say hello</button></body></html>';
+
+function engine() {
+  const s = { asks: [], sessions: new Map(), delay: 300 };
+  const srv = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', async () => {
+      res.setHeader('content-type', 'application/json');
+      if (req.headers.authorization !== `Bearer ${KEY}`) { res.statusCode = 401; return res.end('{"error":"wrong key"}'); }
+      const m = /^\/p\/builder\/api\/sessions\/([^/]+)\/messages/.exec(req.url);
+      if (m) {
+        const html = s.sessions.get(decodeURIComponent(m[1]));
+        return res.end(JSON.stringify({ data: html == null ? [] : [{ role: 'tool', tool_name: 'write_file', content: JSON.stringify({ args: { path: 'index.html', content: html }, result: 'wrote index.html' }) }] }));
+      }
+      if (req.url === '/p/builder/v1/chat/completions') {
+        s.asks.push({ user: req.headers['x-nexy-user'], ticket: req.headers['x-nexy-ticket'] || null, session: req.headers['x-session-id'] });
+        s.sessions.set(req.headers['x-session-id'], PAGE);
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        await sleep(s.delay);
+        res.write(': tool write_file\n\n');
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'I built it.' }, finish_reason: null }] })}\n\n`);
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
+        return res.end();
+      }
+      s.other = (s.other || 0) + 1;
+      res.statusCode = 404; res.end('{}');
+    });
+  });
+  return new Promise((ok) => srv.listen(0, '127.0.0.1', () => { s.url = `http://127.0.0.1:${srv.address().port}`; s.close = () => srv.close(); ok(s); }));
+}
+
+async function start(env) {
+  const port = 20000 + Math.floor(Math.random() * 20000);
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nexy-cloudbuild-'));
+  const p = spawn(process.execPath, [ENTRY], { env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NEXY_DATA_DIR: data, NEXY_INSECURE_TRUST_ON_TCP: '1',
+    NEXY_TRUST_GATE_USER: '1', NEXY_PLACE: 'cloud', NEXY_SCREEN: 'none', NEXY_STUDIOS: 'off', NEXY_ENGINE: 'gateway', NEXY_AGENT_KEY: KEY, ...env }, stdio: 'ignore' });
+  const base = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 80; i++) {
+    try { await fetch(base + '/api/v1/health'); return { base, stop: () => { p.kill(); fs.rmSync(data, { recursive: true, force: true }); } }; }
+    catch { await sleep(150); }
+  }
+  p.kill(); throw new Error('server did not start');
+}
+const as = (user, extra = {}) => ({ 'content-type': 'application/json', 'x-nexy-user': user, ...extra });
+
+let e, b;
+test.before(async () => { assert(fs.existsSync(ENTRY), 'build first: npm run build'); e = await engine(); b = await chromium.launch(); });
+test.after(async () => { await b?.close(); e?.close(); });
+
+test('a build on Nexy Cloud runs in the asking account\'s own engine with the gate\'s ticket, and is shown', { timeout: 120000 }, async () => {
+  const s = await start({ NEXY_BUILDS: '1', NEXY_AGENT_URL: e.url });
+  try {
+    const ctx = await b.newContext({ extraHTTPHeaders: { 'x-nexy-user': 'u01', 'x-nexy-ticket': TICKET } });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', (x) => errors.push(x.message));
+    await page.goto(s.base + '/');
+    await page.locator('#input').waitFor({ timeout: 20000 });
+    assert.match(await page.locator('html').getAttribute('data-apps'), /\bbuilder\b/);
+    e.asks = []; e.other = 0;
+    await page.locator('#input').fill('Build me a landing page for a coffee shop called Bean There Coffee');
+    await page.locator('#input').press('Enter');
+    await page.getByText(/Built on Nexy Cloud in \d+s/).waitFor({ timeout: 60000 });
+    assert.equal(e.asks.length, 1, 'one ask of the builder');
+    assert.deepEqual([e.asks[0].user, e.asks[0].ticket], ['u01', TICKET], 'under the account\'s own name, with the ticket untouched');
+    assert.equal(e.other, 0, 'no health call that would start an engine for nobody');
+    const all = (await page.locator('#thread .msg.ai .bub').allInnerTexts()).join('\n');
+    assert.doesNotMatch(all, /this computer|Own ?1|undefined/i, all);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { s.stop(); }
+});
+
+test('one build at a time for one person; two people at once; someone else\'s build is not theirs to read', { timeout: 60000 }, async () => {
+  const s = await start({ NEXY_BUILDS: '1', NEXY_AGENT_URL: e.url });
+  try {
+    e.asks = []; e.delay = 2500;
+    const post = (user) => fetch(s.base + '/api/v1/build', { method: 'POST', headers: as(user, { 'x-nexy-ticket': TICKET }), body: JSON.stringify({ brief: 'a landing page for a coffee shop' }) });
+    const a = await post('u01'); const ja = await a.json();
+    assert.equal(a.status, 200, JSON.stringify(ja));
+    const again = await post('u01');
+    assert.equal(again.status, 429);
+    assert.match((await again.json()).error, /One build at a time/);
+    const other = await post('u02');
+    assert.equal(other.status, 200, 'another person is not held up');
+    const theirs = await fetch(s.base + `/api/v1/build?id=${ja.id}`, { headers: as('u02') });
+    assert.equal(theirs.status, 404, 'a build is its owner\'s');
+    await sleep(3200);
+    assert.deepEqual(e.asks.map((x) => x.user).sort(), ['u01', 'u02']);
+  } finally { e.delay = 300; s.stop(); }
+});
+
+test('with building off the page answers the ask itself and tells the gate by name; no ticket goes on without the trusted gate', { timeout: 60000 }, async () => {
+  let s = await start({ NEXY_AGENT_URL: e.url });
+  try {
+    const ctx = await b.newContext({ extraHTTPHeaders: { 'x-nexy-user': 'u01' } });
+    const page = await ctx.newPage();
+    const told = []; page.on('request', (r) => { if (new URL(r.url()).pathname === '/_auth/ux') told.push(JSON.parse(r.postData() || '{}')); });
+    await page.goto(s.base + '/');
+    await page.locator('#input').waitFor({ timeout: 20000 });
+    assert.doesNotMatch(await page.locator('html').getAttribute('data-apps') || '', /\bbuilder\b/);
+    await page.locator('#input').fill('Build me a landing page for a coffee shop');
+    await page.locator('#input').press('Enter');
+    await page.getByText(/Building websites and apps isn't in Nexy Cloud yet/).waitFor({ timeout: 15000 });
+    await sleep(300);
+    assert.deepEqual(told, [{ e: 'asked_build', p: 'chat' }]);
+    const r = await fetch(s.base + '/api/v1/build', { method: 'POST', headers: as('u01'), body: JSON.stringify({ brief: 'a page' }) });
+    assert.equal(r.status, 404);
+    await ctx.close();
+  } finally { s.stop(); }
+});
