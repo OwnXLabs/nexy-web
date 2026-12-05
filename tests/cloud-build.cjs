@@ -33,7 +33,7 @@ function engine() {
         return res.end(JSON.stringify({ data: html == null ? [] : [{ role: 'tool', tool_name: 'write_file', content: JSON.stringify({ args: { path: 'index.html', content: html }, result: 'wrote index.html' }) }] }));
       }
       if (req.url === '/p/builder/v1/chat/completions') {
-        s.asks.push({ user: req.headers['x-nexy-user'], ticket: req.headers['x-nexy-ticket'] || null, session: req.headers['x-session-id'] });
+        s.asks.push({ user: req.headers['x-nexy-user'], ticket: req.headers['x-nexy-ticket'] || null, session: req.headers['x-session-id'], model: JSON.parse(body).upstream_model || null });
         s.sessions.set(req.headers['x-session-id'], PAGE);
         res.writeHead(200, { 'content-type': 'text/event-stream' });
         await sleep(s.delay);
@@ -53,7 +53,7 @@ async function start(env) {
   const port = 20000 + Math.floor(Math.random() * 20000);
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nexy-cloudbuild-'));
   const p = spawn(process.execPath, [ENTRY], { env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NEXY_DATA_DIR: data, NEXY_INSECURE_TRUST_ON_TCP: '1',
-    NEXY_TRUST_GATE_USER: '1', NEXY_PLACE: 'cloud', NEXY_SCREEN: 'none', NEXY_STUDIOS: 'off', NEXY_ENGINES: 'nexy-engine', NEXY_DEFAULT_ENGINE: 'nexy-engine', NEXY_ENGINE_NEXY_ENGINE_KEY: KEY, ...env }, stdio: 'ignore' });
+    NEXY_TRUST_GATE_USER: '1', NEXY_PLACE: 'cloud', NEXY_SCREEN: 'none', NEXY_STUDIOS: 'off', NEXY_ENGINES: 'nexy-engine', NEXY_DEFAULT_ENGINE: 'nexy-engine', NEXY_ENGINE_NEXY_ENGINE_KEY: KEY, NEXY_NETWORK_MODEL: 'qwen3-1.7b', ...env }, stdio: 'ignore' });
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 80; i++) {
     try { await fetch(base + '/api/v1/health'); return { base, stop: () => { p.kill(); fs.rmSync(data, { recursive: true, force: true }); } }; }
@@ -84,6 +84,7 @@ test('a build on Nexy Cloud runs in the asking account\'s own engine with the ga
     await page.getByText(/Built on Nexy Cloud in \d+s/).waitFor({ timeout: 60000 });
     assert.equal(e.asks.length, 1, 'one ask of the builder');
     assert.deepEqual([e.asks[0].user, e.asks[0].ticket], ['u01', TICKET], 'under the account\'s own name, with the ticket untouched');
+    assert.equal(e.asks[0].model, 'qwen3-1.7b+boost', 'and the model network is asked for its paid lane by name');
     assert.equal(e.other, 0, 'no health call that would start an engine for nobody');
     assert.deepEqual(swarm, [], 'the across-your-devices route is never asked on Nexy Cloud');
     assert.equal(await page.locator('.swarm').count(), 0);

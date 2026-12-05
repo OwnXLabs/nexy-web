@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { AGENT_KEY, keyFrom } from "./engine/key.ts";
 import { refusal } from "./engine/plain-error.ts";
+import { NETWORK_MODEL } from "./own1.ts";
 
 const COMPUTER = process.env.NEXY_STUDIOS === "off";
 // On Nexy Cloud (NEXY_BUILDS=1 there) the builder is each account's own engine, reached through the broker by the
@@ -142,7 +143,10 @@ async function turn(prompt: string, user: string, session: string, onTool: (name
   const res = await fetch(`${AGENT}/p/${BOT}/v1/chat/completions`, {
     method: "POST", signal: AbortSignal.timeout(TURN_MS),
     headers: { ...auth(user), "x-session-id": session, ...(ticket ? { "x-nexy-ticket": ticket } : {}) },
-    body: JSON.stringify({ model: BOT, stream: true, messages: [{ role: "user", content: prompt }] }),
+    // on Nexy Cloud a build is a paid turn: the model network is asked for its paid lane by name, as a paid chat
+    // turn is (the ticket alone leaves it on the home machines, whose answers are too short for a page)
+    body: JSON.stringify({ model: BOT, stream: true, messages: [{ role: "user", content: prompt }],
+      ...(CLOUD && NETWORK_MODEL ? { upstream_model: `${NETWORK_MODEL}+boost` } : {}) }),
   });
   if (!res.ok || !res.body) {
     const said = `the engine answered ${res.status}: ${(await res.text().catch(() => "")).slice(0, 400)}`;
