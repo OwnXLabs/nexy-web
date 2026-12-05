@@ -1660,6 +1660,13 @@ async function imageQuality(src: string): Promise<string> {
   }
 }
 
+// On Nexy Cloud, an ask this place does not offer is answered by the page itself: the site's gate is told that
+// it happened (a name, never the words), so what people want and cannot get can be counted.
+function notOffered(what: "asked_build" | "asked_image" | "asked_music" | "asked_project"): void {
+  if (!inCloud) return;
+  try { void fetch("/_auth/ux", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ e: what, p: "chat" }), keepalive: true }).catch(() => {}); } catch { /* never in the way of the answer */ }
+}
+
 // An image made on the shared Own 1 this computer's AI runs on (api/v1/image): one request, counted
 // there like a chat turn, so a poor result is not asked for again on its own. A refusal (the daily
 // limit, a code that ended, a box that is down) is said in its own words, with nothing to retry.
@@ -2639,13 +2646,16 @@ async function send(text: string, shown?: HTMLElement): Promise<void> {
       const r = handleEdit(text);
       push("ai", esc(r ? r.say : "That edit did not reach the page."));
     } else if ((intent.kind === "generate" || intent.kind === "imageWhat") && !hasApp(intent.kind === "imageWhat" || intent.medium === "image" ? "images" : "beat")) {
+      notOffered(intent.kind === "imageWhat" || intent.medium === "image" ? "asked_image" : "asked_music");
       push("ai", esc(intent.kind === "imageWhat" || intent.medium === "image" ? imagesOff() : notHereYet("Making music")));
     } else if (intent.kind === "imageWhat") {
       push("ai", esc(IMAGE_WHAT));
       localTurn.imageNext = true;
     } else if (intent.kind === "make" && !(intent.deliverable === "diagram" ? hasStudio("build") : hasApp("build"))) {
+      notOffered("asked_build");
       push("ai", esc(notHereYet(intent.deliverable === "diagram" ? "Drawing diagrams" : "Building websites and apps")));
     } else if (intent.kind === "build" && !hasApp("startup")) {
+      notOffered("asked_project");
       push("ai", esc(notHereYet("Running projects with a team of agents")));
     } else if (intent.kind === "generate") {
       S.eta = { start: Date.now(), ms: typicalMs("image") };
