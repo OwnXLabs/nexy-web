@@ -73,6 +73,8 @@ test('a build on Nexy Cloud runs in the asking account\'s own engine with the ga
     const ctx = await b.newContext({ extraHTTPHeaders: { 'x-nexy-user': 'u01', 'x-nexy-ticket': TICKET } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', (x) => errors.push(x.message));
+    // as on the live site: the gate keeps the across-your-devices route out (403), and the page must not ask it
+    const swarm = []; await page.route('**/api/v1/swarm**', (r) => { swarm.push(r.request().method()); r.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"not here"}' }); });
     await page.goto(s.base + '/');
     await page.locator('#input').waitFor({ timeout: 20000 });
     assert.match(await page.locator('html').getAttribute('data-apps'), /\bbuilder\b/);
@@ -83,6 +85,8 @@ test('a build on Nexy Cloud runs in the asking account\'s own engine with the ga
     assert.equal(e.asks.length, 1, 'one ask of the builder');
     assert.deepEqual([e.asks[0].user, e.asks[0].ticket], ['u01', TICKET], 'under the account\'s own name, with the ticket untouched');
     assert.equal(e.other, 0, 'no health call that would start an engine for nobody');
+    assert.deepEqual(swarm, [], 'the across-your-devices route is never asked on Nexy Cloud');
+    assert.equal(await page.locator('.swarm').count(), 0);
     const all = (await page.locator('#thread .msg.ai .bub').allInnerTexts()).join('\n');
     assert.doesNotMatch(all, /this computer|Own ?1|undefined/i, all);
     assert.deepEqual(errors, []);

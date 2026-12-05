@@ -2675,7 +2675,8 @@ async function send(text: string, shown?: HTMLElement): Promise<void> {
       built = true;
       S.job = "build"; S.eta = { start: Date.now(), ms: typicalMs(intent.deliverable === "diagram" ? "diagram" : "site") };
       // a site goes across the owner's devices when this Own 1 can; otherwise the normal builder
-      if (intent.deliverable === "diagram" || !(await playSwarm(intent.brief, (el) => pushBlock(el))))
+      // building across the owner's devices is an Own1's and a computer's: Nexy Cloud has no such devices
+      if (intent.deliverable === "diagram" || inCloud || !(await playSwarm(intent.brief, (el) => pushBlock(el))))
         await playMake(intent.brief, intent.deliverable);
       else noteBuild({ brief: intent.brief, deliverable: intent.deliverable, outcome: "done" });
       madeIt(`I built ${intent.deliverable === "diagram" ? "a diagram" : "it"}: ${titleFor(intent.brief)}. It is open in the work pane.`);

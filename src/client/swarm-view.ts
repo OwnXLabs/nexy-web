@@ -19,7 +19,8 @@ export function row(t: Task, names: Record<string, string> = {}): string {
 
 export async function playSwarm(brief: string, pushBlock: (el: HTMLElement) => HTMLElement): Promise<boolean> {
   const r = await fetch("/api/v1/swarm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: brief }) }).catch(() => null);
-  if (!r || r.status === 404 || r.status === 401) return false;
+  // not here (404), not signed in (401), or kept out by the site in front (403): the caller builds another way
+  if (!r || r.status === 404 || r.status === 401 || r.status === 403) return false;
   const j = await r.json().catch(() => ({}));
   const box = document.createElement("div");
   box.className = "swarm";
