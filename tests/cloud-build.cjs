@@ -53,7 +53,7 @@ async function start(env) {
   const port = 20000 + Math.floor(Math.random() * 20000);
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nexy-cloudbuild-'));
   const p = spawn(process.execPath, [ENTRY], { env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NEXY_DATA_DIR: data, NEXY_INSECURE_TRUST_ON_TCP: '1',
-    NEXY_TRUST_GATE_USER: '1', NEXY_PLACE: 'cloud', NEXY_SCREEN: 'none', NEXY_STUDIOS: 'off', NEXY_ENGINE: 'gateway', NEXY_AGENT_KEY: KEY, ...env }, stdio: 'ignore' });
+    NEXY_TRUST_GATE_USER: '1', NEXY_PLACE: 'cloud', NEXY_SCREEN: 'none', NEXY_STUDIOS: 'off', NEXY_ENGINES: 'nexy-engine', NEXY_DEFAULT_ENGINE: 'nexy-engine', NEXY_ENGINE_NEXY_ENGINE_KEY: KEY, ...env }, stdio: 'ignore' });
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 80; i++) {
     try { await fetch(base + '/api/v1/health'); return { base, stop: () => { p.kill(); fs.rmSync(data, { recursive: true, force: true }); } }; }
@@ -68,7 +68,7 @@ test.before(async () => { assert(fs.existsSync(ENTRY), 'build first: npm run bui
 test.after(async () => { await b?.close(); e?.close(); });
 
 test('a build on Nexy Cloud runs in the asking account\'s own engine with the gate\'s ticket, and is shown', { timeout: 120000 }, async () => {
-  const s = await start({ NEXY_BUILDS: '1', NEXY_AGENT_URL: e.url });
+  const s = await start({ NEXY_BUILDS: '1', NEXY_ENGINE_NEXY_ENGINE_URL: e.url + '/p/nexy' });
   try {
     const ctx = await b.newContext({ extraHTTPHeaders: { 'x-nexy-user': 'u01', 'x-nexy-ticket': TICKET } });
     const page = await ctx.newPage();
@@ -91,7 +91,7 @@ test('a build on Nexy Cloud runs in the asking account\'s own engine with the ga
 });
 
 test('one build at a time for one person; two people at once; someone else\'s build is not theirs to read', { timeout: 60000 }, async () => {
-  const s = await start({ NEXY_BUILDS: '1', NEXY_AGENT_URL: e.url });
+  const s = await start({ NEXY_BUILDS: '1', NEXY_ENGINE_NEXY_ENGINE_URL: e.url + '/p/nexy' });
   try {
     e.asks = []; e.delay = 2500;
     const post = (user) => fetch(s.base + '/api/v1/build', { method: 'POST', headers: as(user, { 'x-nexy-ticket': TICKET }), body: JSON.stringify({ brief: 'a landing page for a coffee shop' }) });
@@ -110,7 +110,7 @@ test('one build at a time for one person; two people at once; someone else\'s bu
 });
 
 test('with building off the page answers the ask itself and tells the gate by name; no ticket goes on without the trusted gate', { timeout: 60000 }, async () => {
-  let s = await start({ NEXY_AGENT_URL: e.url });
+  let s = await start({ NEXY_ENGINE_NEXY_ENGINE_URL: e.url + '/p/nexy' });
   try {
     const ctx = await b.newContext({ extraHTTPHeaders: { 'x-nexy-user': 'u01' } });
     const page = await ctx.newPage();

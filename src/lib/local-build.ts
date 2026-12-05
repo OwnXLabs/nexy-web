@@ -2,16 +2,17 @@
 // self-contained HTML file, checked here before anyone sees it. One attempt per job; the
 // browser runs the page in a sandbox and decides whether to try once more.
 import { randomUUID } from "node:crypto";
-import { AGENT_KEY } from "./engine/key.ts";
+import { AGENT_KEY, keyFrom } from "./engine/key.ts";
 import { refusal } from "./engine/plain-error.ts";
 
-const AGENT = (process.env.NEXY_AGENT_URL ?? "").replace(/\/+$/, "");
-const KEY = AGENT_KEY;
 const COMPUTER = process.env.NEXY_STUDIOS === "off";
 // On Nexy Cloud (NEXY_BUILDS=1 there) the builder is each account's own engine, reached through the broker by the
 // account's name; the gate lets a build through only with a paid ticket, which goes on with the engine's call.
+// There is no deploy-time agent there: the builder is a pack of Nexy Engine, at that engine's own address and key.
 const CLOUD = process.env.NEXY_PLACE === "cloud";
 const CLOUD_BUILDS = CLOUD && process.env.NEXY_BUILDS === "1";
+const AGENT = (CLOUD ? (process.env.NEXY_ENGINE_NEXY_ENGINE_URL ?? "").replace(/\/p\/[^/]+\/?$/, "") : process.env.NEXY_AGENT_URL ?? "").replace(/\/+$/, "");
+const KEY = CLOUD ? keyFrom("NEXY_ENGINE_NEXY_ENGINE_KEY_FILE", "NEXY_ENGINE_NEXY_ENGINE_KEY") : AGENT_KEY;
 const BOT = "builder";
 const TURN_MS = 1000_000; // the pack stops itself at 900 s
 const MAX_PAGE = 1_500_000;
