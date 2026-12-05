@@ -27,7 +27,7 @@ import { takeoverAsk } from "./takeover";
 import { pickedFor, clearPick, renderedFor, type Picked } from "./pick";
 import { initPrivate, guard, conversation as privateConversation, isPrivate, privateConversationId, noteEphemeralDoc, setPrivate } from "./private";
 import { matchSocial, playSocial } from "./social";
-import { buildsHere, hasApp, hasStudio, here, inCloud, isBeta, notHereYet, siteHost, imagesOff, onGuestCode, sharedImages, sharedOn, TEXT_ONLY } from "./place";
+import { buildsHere, hasApp, hasStudio, here, inCloud, isBeta, notHereYet, siteHost, imagesOff, imagesOn, onGuestCode, sharedImages, sharedOn, TEXT_ONLY } from "./place";
 import { renderGate } from "./build-gate";
 import { caps, gameBrief, buildKind, taskOf, verdictFor, gateCard, warnsFor, WARN_NOTE, THIN } from "./capability";
 import { initShell, chatRows, wireChatRows, chatDrop, noteUserMessage, projectChanged, onReply, newChat, saveChat, flushChat, restoreChats, refreshChats, exampleRows, wireExamples, viewingExample, nameChat, chatThread, chatHistory, chatProject, setChatProject, chatReady, chatDeleted, currentChatId, engineSlot, chatLastBuild, setChatLastBuild, type ExampleOpen } from "./shell";
@@ -1667,11 +1667,12 @@ async function imageQuality(src: string): Promise<string> {
 const SHARED_IMAGE_WAIT = 450_000;
 async function playSharedImage(prompt: string): Promise<void> {
   const { push, generating } = captureWork();
-  const holder = push("ai", `Making the image on ${esc(sharedOn)}… this can take a few minutes.`);
+  const On = imagesOn[0].toUpperCase() + imagesOn.slice(1);
+  const holder = push("ai", `Making the image on ${esc(imagesOn)}… ${inCloud ? "this takes about half a minute" : "this can take a few minutes"}.`);
   // about 195 s there, until this computer has measured it; the app's router waits up to 420 s
-  const est = measured("image", 195_000);
+  const est = measured("image", inCloud ? 30_000 : 195_000);
   status(holder, "Painting…", est);
-  const gen = generating(prompt.slice(0, 60), "image", `${sharedOn} is painting it`, est);
+  const gen = generating(prompt.slice(0, 60), "image", `${On} is painting it`, est);
   holder.classList.add("working");
   const bub = holder.querySelector(".bub")!;
   try {
@@ -1686,14 +1687,14 @@ async function playSharedImage(prompt: string): Promise<void> {
     if (!r.ok || !d.image_b64) throw new Error(d.error || httpMsg(r.status));
     const src = `data:image/png;base64,${d.image_b64}`;
     const q = await imageQuality(src);
-    if (q) bub.innerHTML = `${esc(sharedOn)} returned an image, but it is ${q}. It is ${ON_RIGHT} as it came back; ask again to try once more.`;
-    else { push("ai", `Done. It is ${ON_RIGHT}, made on ${esc(sharedOn)}. Want variations, or a crop for social?`); noteMs("image", Date.now() - paintStart); }
-    gen.replaceWith(imageArtifact({ id: `gen:image:${Date.now()}`, title: `${shortTitle(prompt, "Image")}.png`, src, meta: `${sharedOn} · 512×512` }));
+    if (q) bub.innerHTML = `${esc(On)} returned an image, but it is ${q}. It is ${ON_RIGHT} as it came back; ask again to try once more.`;
+    else { push("ai", `Done. It is ${ON_RIGHT}, made on ${esc(imagesOn)}. Want variations, or a crop for social?`); noteMs("image", Date.now() - paintStart); }
+    gen.replaceWith(imageArtifact({ id: `gen:image:${Date.now()}`, title: `${shortTitle(prompt, "Image")}.png`, src, meta: `${imagesOn} · 512×512` }));
     if (!q) turnState().imageNext = true;
   } catch (e) {
-    if ((e as Error)?.name === "AbortError") e = new Error(`${sharedOn} was still working after ${clock(SHARED_IMAGE_WAIT)}`);
-    gen.fail(`${sharedOn} stopped: ${errText(e)}`);
-    failedReply(bub, `${esc(sharedOn)} could not make that this time.`, errText(e), () => void playSharedImage(prompt));
+    if ((e as Error)?.name === "AbortError") e = new Error(`${On} was still working after ${clock(SHARED_IMAGE_WAIT)}`);
+    gen.fail(`${On} stopped: ${errText(e)}`);
+    failedReply(bub, `${esc(On)} could not make that this time.`, errText(e), () => void playSharedImage(prompt));
   } finally {
     holder.classList.remove("working");
     settle(holder);

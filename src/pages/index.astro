@@ -18,8 +18,9 @@ const voice = local && box && localVoice();
 // building on this computer: the engine's builder, with or without the Own Build studio
 const builder = local && await builderAvailable();
 const ids = APPS.map((a) => a.id);
-// images made on the shared Own 1 this computer's AI runs on, through the app's router
-const sharedImages = local && !ids.includes("images") && !!sharedImagesUrl();
+// images made on the shared Own 1 this computer's AI runs on, through the app's router; on Nexy Cloud, on a
+// computer someone shares with it, through its model network
+const sharedImages = (local || cloud) && !ids.includes("images") && !!sharedImagesUrl();
 const apps = [...ids, ...(voice ? ["voice"] : []), ...(builder ? ["builder"] : []), ...(sharedImages ? ["images"] : [])].join(" ");
 const projects = APPS.some((a) => a.id === "startup");
 const beta = process.env.NEXY_BETA === "1";

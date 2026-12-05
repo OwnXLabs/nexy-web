@@ -15,7 +15,9 @@ export const guestOn = (onGuestCode && root?.dataset.guestOn) || "the shared Own
 // whose Own 1 this computer's AI runs on (a guest code, or a device paired for AI only), or ""
 export const sharedOn = (place === "computer" && root?.dataset.guestOn) || (onGuestCode ? guestOn : "");
 // images made on that Own 1 through the app's router (api/v1/image), not on this computer
-export const sharedImages = !!sharedOn && root?.dataset.images === "shared";
+export const sharedImages = (!!sharedOn || inCloud) && root?.dataset.images === "shared";
+// where such an image is made, as a sentence names it
+export const imagesOn = sharedOn || "a shared computer";
 export const TEXT_ONLY = "This shared Own 1 takes text only; describe the image in words.";
 // whole-box features (memory across chats, routines) and the engine pick, as the server allows them here
 export const boxHere = root?.dataset.box === "1";
