@@ -101,7 +101,9 @@ function revive(html: string): DocumentFragment {
   });
   // "Ask again" on an interrupted answer still works: it only sends the question again; the
   // phone's "in the work view" only opens the pane
-  t.content.querySelectorAll<HTMLButtonElement>("button:not([data-ask-again]):not([data-open-work])").forEach((b) => { b.disabled = true; b.title = "From an earlier visit"; });
+  // and so does "Try again" on a job that failed: it asks again for what was asked (nexy.ts)
+  t.content.querySelectorAll<HTMLButtonElement>("button:not([data-ask-again]):not([data-open-work]):not([data-retry])").forEach((b) => { b.disabled = true; b.title = "From an earlier visit"; });
+  t.content.querySelectorAll<HTMLButtonElement>("button[data-retry]").forEach((b) => { b.disabled = false; });
   return t.content;
 }
 

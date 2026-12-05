@@ -94,6 +94,40 @@ test('a build on Nexy Cloud runs in the asking account\'s own engine with the ga
   } finally { s.stop(); }
 });
 
+test('a seat that ended is said as that, and "Try again" still works after the page is loaded again', { timeout: 120000 }, async () => {
+  const s = await start({ NEXY_BUILDS: '1', NEXY_ENGINE_NEXY_ENGINE_URL: e.url + '/p/nexy' });
+  try {
+    const ctx = await b.newContext({ extraHTTPHeaders: { 'x-nexy-user': 'u03', 'x-nexy-ticket': TICKET } });
+    const page = await ctx.newPage();
+    await page.goto(s.base + '/');
+    await page.locator('#input').waitFor({ timeout: 20000 });
+    // the gate's sign-in page where the build's answer was expected
+    await page.route('**/api/v1/build', (r) => r.request().method() === 'POST'
+      ? r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><html><body><form action="/_auth/login">Sign in</form></body></html>' }) : r.continue());
+    await page.locator('#input').fill('Build me a landing page for a coffee shop called Bean There Coffee');
+    await page.locator('#input').press('Enter');
+    await page.getByText('You were signed out. Sign in, then ask again.').first().waitFor({ timeout: 20000 });
+    let all = (await page.locator('#thread .msg.ai .bub').allInnerTexts()).join('\n');
+    assert.doesNotMatch(all, /Unexpected token|not valid JSON|did not finish/i, all);
+    assert.equal(await page.locator('#thread [data-retry]').count(), 0, 'nothing to press that would only repeat it');
+    // a build that really failed keeps its Try again, and the button still works after a reload
+    await page.unroute('**/api/v1/build');
+    await page.route('**/api/v1/build', (r) => r.request().method() === 'POST' ? r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"boom"}' }) : r.continue());
+    await page.locator('#input').fill('Build me a landing page for a coffee shop called Bean There Coffee');
+    await page.locator('#input').press('Enter');
+    await page.locator('#thread [data-retry]').first().waitFor({ timeout: 30000 });
+    await sleep(1500);
+    await page.unroute('**/api/v1/build');
+    await page.reload();
+    await page.locator('#thread [data-retry]').first().waitFor({ timeout: 30000 });
+    e.asks = [];
+    await page.locator('#thread [data-retry]').first().click();
+    await page.getByText(/Built on Nexy Cloud in \d+s/).waitFor({ timeout: 60000 });
+    assert.equal(e.asks.length, 1, 'the restored button asked again');
+    await ctx.close();
+  } finally { s.stop(); }
+});
+
 test('one build at a time for one person; two people at once; someone else\'s build is not theirs to read', { timeout: 60000 }, async () => {
   const s = await start({ NEXY_BUILDS: '1', NEXY_ENGINE_NEXY_ENGINE_URL: e.url + '/p/nexy' });
   try {

@@ -126,6 +126,7 @@ class FreeCapError extends Error { constructor(msg: string, readonly resetAt = 0
 
 // A non-2xx answer. `status` drives retries; the message is what a person reads,
 // so it never carries a bare status code.
+const SIGNED_OUT = "You were signed out. Sign in, then ask again.";
 class HttpError extends Error {
   constructor(readonly status: number, detail = "") {
     super([429, 502, 503, 504].includes(status) || !detail ? httpMsg(status) : detail);
@@ -143,6 +144,10 @@ const api = async <T>(path: string, init?: RequestInit): Promise<T> => {
       ...init,
       headers: { "content-type": "application/json", accept: "application/json", ...(init?.headers ?? {}) },
     });
+    // a sign-in page where an answer was expected (the seat in front of Nexy ended): said as that, never as a
+    // parse error
+    if (r.ok && (r.redirected || !/json|event-stream/i.test(r.headers.get("content-type") ?? "json")) && /\/_auth\/login/.test(r.url + " " + (r.redirected ? "" : await r.clone().text().then((t) => t.slice(0, 2000), () => ""))))
+      throw new HttpError(401, SIGNED_OUT);
     if (r.ok) return r;
     const detail = await r.json().then((j) => String(j?.error ?? ""), () => "");
     throw new HttpError(r.status, detail);
@@ -1011,11 +1016,26 @@ function failedReply(bub: Element, sentence: string, detail: string, retry: () =
   bub.innerHTML = `${sentence}<div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">` +
     `<button type="button" class="btn small" data-retry>Try again</button>` +
     `<details class="faint"><summary>What went wrong</summary><code>${esc(detail)}</code></details></div>`;
-  bub.querySelector<HTMLButtonElement>("[data-retry]")!.addEventListener("click", (e) => {
+  const btn = bub.querySelector<HTMLButtonElement>("[data-retry]")!;
+  liveRetry.add(btn);
+  btn.addEventListener("click", (e) => {
     (e.currentTarget as HTMLButtonElement).disabled = true;
     retry();
   });
 }
+
+// A failed reply that came back with a saved chat (after a reload) has its button but not what the button did: it
+// asks again for what the person asked, as the round arrow under the message does. A dead button is never left.
+const liveRetry = new WeakSet<Element>();
+document.addEventListener("click", (e) => {
+  const b = (e.target as Element | null)?.closest?.("[data-retry]") as HTMLButtonElement | null;
+  if (!b || liveRetry.has(b) || b.disabled) return;
+  let prev: Element | null = b.closest(".msg")?.previousElementSibling ?? null;
+  while (prev && !prev.classList.contains("me")) prev = prev.previousElementSibling;
+  const said = (prev?.querySelector(".bub") as HTMLElement | null)?.innerText.trim();
+  b.disabled = true;
+  if (said) void send(said); else toast("Nothing to retry");
+});
 
 // On a computer the engine's builder writes the page: the server checks it is what was asked,
 // the browser runs it unseen, and a failed check gets one more try, then a plain no.
@@ -1068,7 +1088,7 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
         }), retrying(holder, gen));
       } catch (e) {
         // the site's own answer (building comes with a plan, one build at a time, too many in an hour): its words, no second try
-        const said = e instanceof HttpError && (e.status === 403 || e.status === 429) ? String(e.message || "") : "";
+        const said = e instanceof HttpError && (e.status === 401 || e.status === 403 || e.status === 429) ? String(e.message || "") : "";
         if (!said || !/[a-z]{3}/i.test(said) || /[{}<>]/.test(said)) throw e;
         why = said; refused = true; break;
       }
@@ -1099,9 +1119,9 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
     const detail = plainError(errText(e));
     noteBuild({ brief, deliverable: "web_app", ...(buildId ? { id: buildId } : {}), outcome: "failed", error: (why || detail).slice(0, ERROR_MAX) });
     gen.fail("It did not work this time");
-    failedReply(holder.querySelector(".bub")!, refused
-      ? esc(why)
-      : idle
+    // the site's own no (a plan, a limit, signed out): its sentence alone, with nothing to press that would only repeat it
+    if (refused) { holder.querySelector(".bub")!.innerHTML = esc(why); return; }
+    failedReply(holder.querySelector(".bub")!, idle
       ? `It did not come out working: ${esc(why.split(/[:;]/)[0])}. I tried twice and kept both versions back rather than show you something broken. Try again, or describe it a little differently; this computer’s AI may be too small for it.`
       : checked
       ? "I could not build that well enough to show you. I tried twice and neither version passed my checks, so I kept them back. Try again, or describe it a little differently."
