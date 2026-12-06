@@ -4,7 +4,6 @@
 import { randomUUID } from "node:crypto";
 import { AGENT_KEY, keyFrom } from "./engine/key.ts";
 import { refusal } from "./engine/plain-error.ts";
-import { NETWORK_MODEL } from "./own1.ts";
 
 const COMPUTER = process.env.NEXY_STUDIOS === "off";
 // On Nexy Cloud (NEXY_BUILDS=1 there) the builder is each account's own engine, reached through the broker by the
@@ -12,6 +11,8 @@ const COMPUTER = process.env.NEXY_STUDIOS === "off";
 // There is no deploy-time agent there: the builder is a pack of Nexy Engine, at that engine's own address and key.
 const CLOUD = process.env.NEXY_PLACE === "cloud";
 const CLOUD_BUILDS = CLOUD && process.env.NEXY_BUILDS === "1";
+// the model network's base name there (as lib/own1.ts reads it; read here so this file stands alone)
+const NETWORK_MODEL = (process.env.NEXY_NETWORK_MODEL ?? "").trim();
 const AGENT = (CLOUD ? (process.env.NEXY_ENGINE_NEXY_ENGINE_URL ?? "").replace(/\/p\/[^/]+\/?$/, "") : process.env.NEXY_AGENT_URL ?? "").replace(/\/+$/, "");
 const KEY = CLOUD ? keyFrom("NEXY_ENGINE_NEXY_ENGINE_KEY_FILE", "NEXY_ENGINE_NEXY_ENGINE_KEY") : AGENT_KEY;
 const BOT = "builder";
