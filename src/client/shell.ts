@@ -549,6 +549,7 @@ function railDrawer(on: boolean): void {
 function toggleRail(): void {
   if (isTablet()) { railDrawer(!document.body.classList.contains("rail-open")); return; }
   document.body.classList.toggle("rail-closed");
+  dispatchEvent(new Event("resize")); // what lives in the rail (the plan line) finds its other place
   setTimeout(sizeMini, 240);
 }
 function wireRailDrawer(): void {

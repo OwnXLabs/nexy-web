@@ -133,6 +133,20 @@ test('an Own1: the design\'s five steps and suggestions; the phone gets the card
     // Nexy open on the phone is the phone step done
     assert.equal(await count(phone, '#gsM .gh small'), '1 of 5');
     assert.ok(!(await phone.locator('#gsM .row button').allInnerTexts()).includes('Get Nexy on your phone'));
+    // its × closes the list, on a phone and on a computer, and it stays closed after a reload
+    await phone.locator('#gsM [data-gx]').click();
+    assert.equal(await phone.locator('#gsM .gs-m').isVisible(), false);
+    await phone.reload();
+    await phone.locator('#emptyState.home').waitFor({ timeout: 20000 });
+    assert.equal(await phone.locator('#gsM .gs-m').isVisible(), false, 'closed stays closed on the phone');
+    await page.locator('#gs [data-g="ask"]').click();
+    await page.locator('.gs-tip').waitFor();
+    await page.locator('#gs [data-gx]').click();
+    assert.equal(await page.locator('#gs').isVisible(), false);
+    assert.equal(await page.locator('.gs-tip').count(), 0, 'and its open tip goes with it');
+    await page.reload();
+    await page.locator('#emptyState.home').waitFor({ timeout: 20000 });
+    assert.equal(await page.locator('#gs').isVisible(), false, 'closed stays closed on a computer');
     assert.deepEqual(errors, []);
   } finally { await b.close(); s.p.kill(); }
 });

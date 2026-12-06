@@ -72,14 +72,30 @@ export async function readUsage(): Promise<Usage | null> {
   }
 }
 
-// the line under the composer: which lane the next message goes to, and what is left
+// Where the line sits: in the side rail, just above the account button, while the rail shows; under the composer
+// when it does not (a phone, a narrow window).
+function placePill(el: HTMLElement, comp: HTMLElement): void {
+  const user = document.querySelector<HTMLElement>(".rail .userwrap");
+  // at 1000 px and under the rail is a drawer kept off to the side (styles.css), and a closed rail shows nothing
+  const rail = !!user && innerWidth > 1000 && !document.body.classList.contains("rail-closed");
+  if (rail) { if (el.nextElementSibling !== user) user!.before(el); }
+  else if (el.parentElement !== comp) comp.append(el);
+  el.classList.toggle("inrail", rail);
+}
+let placed = false;
+
+// the plan line: which lane the next message goes to, and what is left
 function renderPill(): void {
   const comp = document.querySelector<HTMLElement>(".composer");
   if (!comp || !now || (!now.free && !now.credits && !now.home && !now.plan)) return;
-  let el = comp.querySelector<HTMLElement>("#usage");
+  let el = document.querySelector<HTMLElement>("#usage");
   if (!el) {
     el = document.createElement("div"); el.id = "usage"; el.className = "usage";
-    comp.append(el);
+  }
+  placePill(el, comp);
+  if (!placed) {
+    placed = true;
+    addEventListener("resize", () => { const u = document.querySelector<HTMLElement>("#usage"), c = document.querySelector<HTMLElement>(".composer"); if (u && c) placePill(u, c); });
   }
   const c = now.credits, left = freeLeft(now), h = now.home;
   // two places, never more: a balance is cut, not rounded up

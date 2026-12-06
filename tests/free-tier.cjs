@@ -190,6 +190,15 @@ test('welcome GPU credits: the fast lane, what each message cost, then back to t
     const o = await withMe(b, s.base, [me(0, c(40)), me(0, c(30)), me(0, c(20)), me(0, c(9))]);
     await o.page.locator('#usage').waitFor({ timeout: 20000 });
     assert.equal(await o.pill(), 'Fast lane · 40 GPU credits');
+    // where it sits: in the side rail just above the account button; under the composer when the rail is gone
+    const where = () => o.page.evaluate(() => { const u = document.querySelector('#usage'); return [u.parentElement.className.split(' ')[0], u.nextElementSibling?.className || '', u.classList.contains('inrail')]; });
+    const wide = o.page.viewportSize();
+    if (wide.width >= 1100) assert.deepEqual(await where(), ['rail', 'userwrap', true]);
+    await o.page.setViewportSize({ width: 390, height: 844 });
+    await sleep(300);
+    assert.deepEqual((await where()).filter((_, i) => i !== 1), ['composer', false]);
+    await o.page.setViewportSize(wide);
+    await sleep(300);
     assert.equal(await o.page.locator('#usage .ulink').getAttribute('href'), '/_auth/usage');
 
     await o.ask('first');

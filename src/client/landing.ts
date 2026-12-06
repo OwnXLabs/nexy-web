@@ -148,6 +148,18 @@ const done = new Set<string>((() => {
   catch (e) { console.warn("[nexy] get started list unreadable", e); return []; }
 })());
 
+// closed with its ×: stays closed in this browser (a sign-in does not bring it back)
+const HIDE_KEY = "nexy.getStarted.hidden.v1";
+let hidden = (() => { try { return localStorage.getItem(HIDE_KEY) === "1"; } catch { return false; } })();
+function hideList(): void {
+  hidden = true;
+  try { localStorage.setItem(HIDE_KEY, "1"); }
+  catch (e) { console.warn("[nexy] get started not kept closed", e); }
+  closeTip();
+  paintList();
+}
+const CLOSE = `<button type="button" class="gs-x" data-gx aria-label="Close Get started" title="Close">×</button>`;
+
 function items(): Item[] {
   const loop = /^(localhost|127\.|\[::1\])/.test(location.hostname);
   const out: Item[] = [{ k: "ask", t: "Ask your first thing", tip: `<b>Ask for outcomes</b>Describe what you want done. ${hasApp("startup") ? "Nexy plans it and puts agents on it." : "Nexy works on it with you."}` }];
@@ -193,15 +205,17 @@ function paintList(): void {
   const all = items(), n = all.filter((g) => done.has(g.k)).length, left = all.filter((g) => !done.has(g.k));
   const box = $("#gs"), m = $("#gsM");
   if (box) {
-    box.hidden = !left.length;
-    box.innerHTML = `<div class="gh">Get started<small>${n} of ${all.length}</small></div><div class="gbar"><i style="width:${(n / all.length) * 100}%"></i></div>` +
+    box.hidden = hidden || !left.length;
+    box.innerHTML = `<div class="gh">Get started<small>${n} of ${all.length}</small>${CLOSE}</div><div class="gbar"><i style="width:${(n / all.length) * 100}%"></i></div>` +
       all.map((g) => `<button type="button" class="gi${done.has(g.k) ? " ok" : ""}" data-g="${g.k}"><span class="c"></span>${g.t}</button>`).join("");
+    $("[data-gx]", box)?.addEventListener("click", (e) => { e.stopPropagation(); hideList(); });
     box.querySelectorAll<HTMLElement>("[data-g]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); tip(all.find((g) => g.k === b.dataset.g)!, b); }));
   }
   if (m) {
-    m.hidden = !left.length;
-    m.innerHTML = `<div class="gs-m"><div class="gh">Get started<small>${n} of ${all.length}</small></div><div class="row">` +
+    m.hidden = hidden || !left.length;
+    m.innerHTML = `<div class="gs-m"><div class="gh">Get started<small>${n} of ${all.length}</small>${CLOSE}</div><div class="row">` +
       left.map((g) => `<button type="button" data-gk="${g.k}">${g.t}</button>`).join("") + `</div></div>`;
+    $("[data-gx]", m)?.addEventListener("click", hideList);
     m.querySelectorAll<HTMLElement>("[data-gk]").forEach((b) => b.addEventListener("click", () => {
       const g = all.find((x) => x.k === b.dataset.gk)!;
       H.toast(`${g.t}: ${g.tip.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}`);
