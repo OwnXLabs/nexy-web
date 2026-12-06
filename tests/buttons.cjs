@@ -107,7 +107,7 @@ async function serve(env) {
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true, hasTouch: true, permissions: ['microphone'] });
     // each click starts from a first visit: a Get started step done by an earlier click (Try it
     // now, Got it) no longer offers Later; a theme or switch an earlier click set is back to its default
-    await ctx.addInitScript(() => { try { localStorage.removeItem('nexy.getStarted.v1'); localStorage.removeItem('nexy.settings.v1'); } catch (e) { console.warn('first visit not reset', e); } });
+    await ctx.addInitScript(() => { try { localStorage.removeItem('nexy.getStarted.v1'); localStorage.removeItem('nexy.getStarted.hidden.v1'); localStorage.removeItem('nexy.settings.v1'); } catch (e) { console.warn('first visit not reset', e); } });
     // the controls a person can press right now: on screen and not under a sheet, drawer or dialog
     await ctx.addInitScript(() => {
       const name = (b) => (b.getAttribute('aria-label') || b.title || b.textContent).trim().replace(/\s+/g, ' ').slice(0, 40);
@@ -280,7 +280,19 @@ async function serve(env) {
 
 // a button cut off by its panel, sideways scroll on a phone, and targets too small to tap
 async function layoutChecks(page, width, where, failures) {
-  const cut = await page.evaluate(() => [...document.querySelectorAll('button, [role=button]')].filter((b) => b.checkVisibility() && !b.disabled && !b.closest('iframe')).filter((b) => {
+  // measured once the page has settled: a pane still sliding open is narrower than its own header for a moment,
+  // which is not a cut-off button (this failed about one full run in two, and never alone)
+  let cut = [];
+  for (let i = 0; i < 8; i++) {
+    cut = await cutOff(page);
+    if (!cut.length) break;
+    await page.waitForTimeout(400);
+  }
+  for (const l of cut) failures.push(`${where}: ${l} is cut off`);
+  if (width >= 800) return;
+  return layoutPhone(page, where, failures);
+}
+const cutOff = (page) => page.evaluate(() => [...document.querySelectorAll('button, [role=button]')].filter((b) => b.checkVisibility() && !b.disabled && !b.closest('iframe')).filter((b) => {
     const r = b.getBoundingClientRect();
     for (let a = b.parentElement; a && a !== document.body; a = a.parentElement) {
       const st = getComputedStyle(a);
@@ -292,8 +304,7 @@ async function layoutChecks(page, width, where, failures) {
     }
     return false;
   }).map((b) => (b.getAttribute('aria-label') || b.title || b.textContent).trim().slice(0, 40)));
-  for (const l of cut) failures.push(`${where}: ${l} is cut off`);
-  if (width >= 800) return;
+async function layoutPhone(page, where, failures) {
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (sideways > 1) failures.push(`${where}: page scrolls sideways by ${sideways}px`);
   // a touch 12px off centre in any direction must still land on the button (WCAG 2.2: 24px)
