@@ -119,7 +119,9 @@ export function promptFor(brief: string, fix = ""): string {
     "Give it what a real one has, filled in, and keep the layout simple and responsive so no text overlaps.",
     // no invented addresses or history
     "Use only facts the brief gives. Never invent an address, phone number, email, opening hours, prices, years in business, awards, reviews or claims; where a real one would show them, write a plain placeholder such as [Your address] or [Year founded].",
-    ...(GAME.test(brief) ? ["Draw the start screen right away and show which keys to press."] : []),
+    // a game's file is the longest kind, and the answer's limit is the paid model's (8,192 tokens at most, its
+    // thinking included): unasked, about one game in three ran past it and was cut off mid-file (7 Dec 2026)
+    ...(GAME.test(brief) ? ["Draw the start screen right away and show which keys to press.", "Keep the whole file under 350 lines: one canvas, simple shapes, no long comments."] : []),
     ...(fix ? [`Your last version did not pass a check: ${fix}. Fix that this time.`] : []),
     "Save it as index.html.",
   ].join("\n");
