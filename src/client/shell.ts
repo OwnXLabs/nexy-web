@@ -104,6 +104,8 @@ function revive(html: string): DocumentFragment {
   // and so does "Try again" on a job that failed: it asks again for what was asked (nexy.ts)
   t.content.querySelectorAll<HTMLButtonElement>("button:not([data-ask-again]):not([data-open-work]):not([data-retry])").forEach((b) => { b.disabled = true; b.title = "From an earlier visit"; });
   t.content.querySelectorAll<HTMLButtonElement>("button[data-retry]").forEach((b) => { b.disabled = false; });
+  // and a message's own Copy, Edit and Retry (one listener for all of them in nexy.ts)
+  t.content.querySelectorAll<HTMLButtonElement>(".macts button[data-a]").forEach((b) => { b.disabled = false; b.removeAttribute("title"); b.title = b.dataset.a === "retry" ? "Try again" : b.dataset.a === "edit" ? "Edit" : "Copy"; });
   return t.content;
 }
 

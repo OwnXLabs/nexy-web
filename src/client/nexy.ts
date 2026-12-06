@@ -743,25 +743,31 @@ function messageActions(d: HTMLElement, who: "me" | "ai"): void {
     ? `<span class="faint">${at}</span><button type="button" data-a="copy" title="Copy">${ICON_COPY}</button>` +
       `<button type="button" data-a="edit" title="Edit">${ICON_EDIT}</button><button type="button" data-a="retry" title="Retry">${ICON_RETRY}</button>`
     : `<button type="button" data-a="copy" title="Copy">${ICON_COPY}</button><button type="button" data-a="retry" title="Try again">${ICON_RETRY}</button>`;
+  d.appendChild(acts);
+}
+
+// One listener for every message's Copy, Edit and Retry, so they also work on a chat brought back after a reload
+// or opened again (its buttons are markup only then: a Retry on a failed build did nothing, 6 Dec 2026)
+document.addEventListener("click", (e) => {
+  const b = (e.target as Element | null)?.closest?.(".macts button[data-a]") as HTMLButtonElement | null;
+  const d = b?.closest<HTMLElement>(".msg");
+  if (!b || !d) return;
   const text = () => (d.querySelector(".bub") as HTMLElement | null)?.innerText.trim() ?? "";
-  acts.querySelector('[data-a="copy"]')!.addEventListener("click", () => {
-    navigator.clipboard?.writeText(text()).then(() => toast("Copied"), (e) => toast(`Could not copy: ${(e as Error).message}`));
-  });
-  acts.querySelector('[data-a="edit"]')?.addEventListener("click", () => {
+  if (b.dataset.a === "copy") {
+    navigator.clipboard?.writeText(text()).then(() => toast("Copied"), (err) => toast(`Could not copy: ${(err as Error).message}`));
+  } else if (b.dataset.a === "edit") {
     const inp = $<HTMLTextAreaElement>("#input");
     if (!inp) return;
     inp.value = text();
     inp.dispatchEvent(new Event("input"));
     inp.focus();
-  });
-  acts.querySelector('[data-a="retry"]')!.addEventListener("click", () => {
-    let prev: Element | null = who === "me" ? d : d.previousElementSibling;
+  } else if (b.dataset.a === "retry") {
+    let prev: Element | null = d.classList.contains("me") ? d : d.previousElementSibling;
     while (prev && !prev.classList.contains("me")) prev = prev.previousElementSibling;
     const said = (prev?.querySelector(".bub") as HTMLElement | null)?.innerText.trim();
     if (said) void send(said); else toast("Nothing to retry");
-  });
-  d.appendChild(acts);
-}
+  }
+});
 
 function push(who: "me" | "ai", html: string, priv = isPrivate()): HTMLElement {
   const th = chatThread();

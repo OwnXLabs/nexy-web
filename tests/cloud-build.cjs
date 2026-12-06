@@ -125,6 +125,16 @@ test('a seat that ended is said as that, and "Try again" still works after the p
     await page.locator('#thread [data-retry]').first().click();
     await page.getByText(/Built on Nexy Cloud in \d+s/).waitFor({ timeout: 60000 });
     assert.equal(e.asks.length, 1, 'the restored button asked again');
+    // the round Retry beside a message works on a chat brought back too (it did nothing there, 6 Dec 2026)
+    await sleep(1500);
+    await page.reload();
+    const round = page.locator('#thread .msg.me .macts [data-a="retry"]').last();
+    await round.waitFor({ timeout: 30000 });
+    assert.equal(await round.isDisabled(), false, 'not greyed out as "from an earlier visit"');
+    e.asks = [];
+    await round.click();
+    await page.getByText(/Built on Nexy Cloud in \d+s/).nth(1).waitFor({ timeout: 60000 });
+    assert.equal(e.asks.length, 1, 'the round Retry asked again');
     await ctx.close();
   } finally { s.stop(); }
 });
