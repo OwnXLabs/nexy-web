@@ -204,7 +204,9 @@ export interface GateResult { ok: boolean; why: string; overlaps: number; thin?:
 
 // the capability test's own thresholds (nexy-capability-matrix realgrade.mjs, site and game)
 export const SITE_TEXT = 200;
-const THIN_TEXT = 40, START_SHOWN = 0.01, PLAY_SHOWN = 0.03, CHANGE = 0.0015;
+// PLAY_SHOWN: under the capability test's 3% so a dark game that plays (a small ship on a night sky, 0.6% on
+// 7 Dec 2026) is not turned back; a blank or frozen game still fails the moving and keys checks below
+const THIN_TEXT = 40, START_SHOWN = 0.01, PLAY_SHOWN = 0.005, CHANGE = 0.0015;
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 export function judge(d: Seen, kind: BuildKind = "app"): GateResult {

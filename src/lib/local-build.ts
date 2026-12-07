@@ -111,6 +111,18 @@ export function offline(html: string): string {
 
 // "a ping pong ball business" is a shop, not a game
 const GAME = /\b(?:game|(?<!ping[\s-])pong|snake|tetris|breakout|asteroids|platformer|arcade|flappy)\b/i;
+// How a game is made so it plays, and so the page's own check (build-gate.ts: what is drawn, what moves, what the
+// keys change) sees it play. A person asking for a game knows none of this; the builder is told every time.
+// A space game on a black sky with a small ship drew 0.6% of the screen and was turned back (7 Dec 2026)
+export const GAME_GUIDE = [
+  "How to make the game:",
+  "- One <canvas> that fills the window. Paint the whole background every frame in a colour or pattern (a gradient, a grid, a starfield on deep blue), never plain black or white.",
+  "- Draw the player, the enemies or targets and the score big and bright, so they are easy to see.",
+  "- Open on a start screen with the game's name and the keys; Enter, Space or a click starts it.",
+  "- Arrow keys and WASD move, Space acts (fires, jumps). Things move every frame with requestAnimationFrame.",
+  "- Keep the whole file under 350 lines: simple shapes, no long comments.",
+];
+
 export function promptFor(brief: string, fix = ""): string {
   const n = names(brief);
   return [
@@ -121,7 +133,7 @@ export function promptFor(brief: string, fix = ""): string {
     "Use only facts the brief gives. Never invent an address, phone number, email, opening hours, prices, years in business, awards, reviews or claims; where a real one would show them, write a plain placeholder such as [Your address] or [Year founded].",
     // a game's file is the longest kind, and the answer's limit is the paid model's (8,192 tokens at most, its
     // thinking included): unasked, about one game in three ran past it and was cut off mid-file (7 Dec 2026)
-    ...(GAME.test(brief) ? ["Draw the start screen right away and show which keys to press.", "Keep the whole file under 350 lines: one canvas, simple shapes, no long comments."] : []),
+    ...(GAME.test(brief) ? GAME_GUIDE : []),
     ...(fix ? [`Your last version did not pass a check: ${fix}. Fix that this time.`] : []),
     "Save it as index.html.",
   ].join("\n");

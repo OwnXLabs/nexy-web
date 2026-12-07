@@ -34,6 +34,13 @@ const GOOD = {
     'var x=80;document.getElementById("go").onclick=function(){document.getElementById("menu").hidden=true;document.getElementById("arena").hidden=false};' +
     'document.addEventListener("keydown",function(e){if(e.keyCode===39)x+=8;if(e.keyCode===37)x-=8;document.getElementById("p1").style.left=x+"px"});',
     'body{background:#101018;color:#fff}#arena{position:relative;height:600px;background:#2b3a55}.f{position:absolute;top:300px;width:70px;height:160px}#p1{left:80px;background:#e33}#p2{left:700px;background:#39f}#hp{position:absolute;left:20px;top:20px;width:400px;height:24px;background:#fd0}')],
+  // a space shooter as the paid model wrote one (7 Dec 2026): black sky, a small ship, a few stars, a thin score line
+  'a dark space shooter that plays': ['game', page('<canvas id="c" width="800" height="600"></canvas>',
+    'var c=document.getElementById("c"),x=c.getContext("2d"),p=380,t=0,k={},s=[];for(var i=0;i<40;i++)s.push([Math.random()*800,Math.random()*600]);' +
+    'addEventListener("keydown",function(e){k[e.key]=true});addEventListener("keyup",function(e){k[e.key]=false});' +
+    'function f(){t++;if(k.ArrowRight||k.d)p+=6;if(k.ArrowLeft||k.a)p-=6;x.fillStyle="#000";x.fillRect(0,0,800,600);x.fillStyle="#fff";' +
+    's.forEach(function(q){q[1]=(q[1]+2)%600;x.fillRect(q[0],q[1],2,2)});x.fillStyle="#3cf";x.fillRect(p,540,36,24);x.fillStyle="#f44";x.fillRect(200+Math.sin(t/20)*150,120,30,20);' +
+    'x.fillStyle="#fff";x.font="16px monospace";x.fillText("Score 0",10,22);requestAnimationFrame(f)}f();')],
   'a website with real words': ['site', page('<h1>Sunrise Bakery</h1><h2>Our bread</h2>' + WORDS)],
   'a small app with a button': ['app', page('<h1>Timer</h1><button>Start</button>')],
 };
