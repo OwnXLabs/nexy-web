@@ -112,8 +112,11 @@ function renderPill(): void {
   if (now.plan?.active) {
     // a Premium account picks its lane here, as a model is picked elsewhere
     const free = laneChoice() === "free";
+    // on the free side, an account whose GPU credits pay for home-network answers (from the first message, or
+    // once the day's free ones are used) sees those credits, not a free count that does not move (7 Dec 2026)
+    const homePays = !!h && (h.first || left === 0 || left === undefined);
     const what = free
-      ? `Home network, not private${left !== undefined ? ` · ${left} of ${now.free!.cap} left today` : ""}`
+      ? `Home network, not private${homePays ? ` · paid from your GPU credits · ${some(h!.balance)} left` : left !== undefined ? ` · ${left} of ${now.free!.cap} left today` : ""}`
       : `NEAR AI private inference${now.plan.left ? ` · ${now.plan.left}% of your plan left` : ""}`;
     el.dataset.tone = "";
     el.dataset.lane = free ? "free" : "premium";

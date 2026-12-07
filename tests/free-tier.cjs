@@ -301,3 +301,22 @@ test('the free tier: what is left under the composer, and one word when 5 are le
     await n.ctx.close();
   } finally { await b.close(); s.p.kill(); e.srv.close(); }
 });
+
+test('a Premium account on the free side whose GPU credits pay: the line says so, not a free count that never moves', { timeout: 60000 }, async () => {
+  const e = await engine(0);
+  const s = await start(cloud(e.url));
+  const b = await chromium.launch();
+  try {
+    const reset = (Math.floor(Date.now() / 86400000) + 1) * 86400000;
+    const state = (first) => ({ plan: { active: true, fast: true, left: 80 }, home_credits: { balance: 4.99, first }, free: { used: 0, cap: 50, reset_at: reset } });
+    for (const [first, want] of [[true, /^Home network, not private · paid from your GPU credits · 4\.99 left$/], [false, /^Home network, not private · 50 of 50 left today$/]]) {
+      const o = await open(b, s.base, async (p) => {
+        await p.context().addCookies([{ name: 'nc_lane', value: 'free', url: s.base }]);
+        await p.route('**/_auth/me', (r) => r.fulfill({ json: state(first) }));
+      });
+      await o.page.locator('#usage .ut').waitFor({ timeout: 20000 });
+      assert.match((await o.page.locator('#usage .ut').innerText()).trim(), want);
+      await o.ctx.close();
+    }
+  } finally { await b.close(); s.p.kill(); e.srv.close(); }
+});
