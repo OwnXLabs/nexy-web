@@ -113,6 +113,29 @@ test('a paid build is tried once: a version that does not pass is shown and said
   } finally { e.page = null; s.stop(); }
 });
 
+test('an account without Premium: the reason and the way to the plans in the chat, no "did not work" pane over it on a phone', { timeout: 60000 }, async () => {
+  const s = await start({ NEXY_BUILDS: '1', NEXY_ENGINE_NEXY_ENGINE_URL: e.url + '/p/nexy' });
+  try {
+    const ctx = await b.newContext({ extraHTTPHeaders: { 'x-nexy-user': 'u05', 'x-nexy-ticket': TICKET }, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto(s.base + '/');
+    await page.locator('#input').waitFor({ timeout: 20000 });
+    await page.route('**/api/v1/build', (r) => r.request().method() === 'POST'
+      ? r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'Building websites and games comes with Premium, which is opening soon.', plans: false }) }) : r.continue());
+    e.asks = [];
+    await page.locator('#input').fill('Build me a landing page for a coffee shop called Bean There Coffee');
+    await page.locator('#input').press('Enter');
+    await page.getByText('Building websites and games comes with Premium').waitFor({ timeout: 20000 });
+    await sleep(800);
+    assert.equal(await page.locator('#thread a', { hasText: 'See plans' }).last().getAttribute('href'), '/_auth/plans');
+    assert.equal(await page.evaluate(() => document.body.classList.contains('canvas-open')), false, 'no work pane left open');
+    assert.equal(await page.locator('#input').isVisible(), true, 'the chat is what shows');
+    assert.equal(await page.getByText('It did not work this time').count(), 0);
+    assert.equal(e.asks.length, 0, 'the builder was never asked');
+    await ctx.close();
+  } finally { s.stop(); }
+});
+
 test('a seat that ended is said as that, and "Try again" still works after the page is loaded again', { timeout: 120000 }, async () => {
   const s = await start({ NEXY_BUILDS: '1', NEXY_ENGINE_NEXY_ENGINE_URL: e.url + '/p/nexy' });
   try {

@@ -1140,9 +1140,14 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
   } catch (e) {
     const detail = plainError(errText(e));
     noteBuild({ brief, deliverable: "web_app", ...(buildId ? { id: buildId } : {}), outcome: "failed", error: (why || detail).slice(0, ERROR_MAX) });
+    // the site's own no (a plan, a limit, signed out): its sentence alone, with nothing to press that would only
+    // repeat it, the way on where there is one, and no "did not work" pane over the chat (7 Dec 2026)
+    if (refused) {
+      gen.cancel();
+      holder.querySelector(".bub")!.innerHTML = esc(why) + (/Premium/i.test(why) ? ` <a class="btn small" href="/_auth/plans">See plans</a>` : "");
+      return;
+    }
     gen.fail("It did not work this time");
-    // the site's own no (a plan, a limit, signed out): its sentence alone, with nothing to press that would only repeat it
-    if (refused) { holder.querySelector(".bub")!.innerHTML = esc(why); return; }
     failedReply(holder.querySelector(".bub")!, idle
       ? `It did not come out working: ${esc(why.split(/[:;]/)[0])}. I tried twice and kept both versions back rather than show you something broken. Try again, or describe it a little differently; this computer’s AI may be too small for it.`
       : checked

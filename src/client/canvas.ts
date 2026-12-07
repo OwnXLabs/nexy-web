@@ -274,6 +274,8 @@ const mmss = (ms: number) => {
 export interface Generating {
   note(text: string): void;
   replaceWith(a: Artifact): void;
+  /** nothing was made: the placeholder goes, and the pane closes if it showed it */
+  cancel(): void;
   fail(text: string): void;
   live(step: string, html?: string): void;
 }
@@ -359,6 +361,13 @@ export function generating(title: string, kind: ArtifactKind, label: string, typ
         const img = document.querySelector<HTMLElement>("#cvBody img");
         if (img) { img.classList.add("revealing"); setTimeout(() => img.classList.remove("revealing"), 1800); }
       }
+    },
+    // nothing was made and nothing will be (the site said no before anything ran): the placeholder goes, and the
+    // pane closes when it was showing it, so a phone is back on the chat where the reason is
+    cancel() {
+      const showing = view === work && work.active === id;
+      drop();
+      if (showing) closeCanvas();
     },
     fail(t) {
       window.clearInterval(timer);
