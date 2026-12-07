@@ -120,6 +120,7 @@ export const GAME_GUIDE = [
   "- Draw the player, the enemies or targets and the score big and bright, so they are easy to see.",
   "- Open on a start screen with the game's name and the keys; Enter, Space or a click starts it.",
   "- Arrow keys and WASD move, Space acts (fires, jumps). Things move every frame with requestAnimationFrame.",
+  "- It must also play on a phone, which has no keys: big on-screen buttons (left, right, and fire or jump) at the bottom that work by touch, and a tap starts it. Touch and keys do the same things.",
   "- Keep the whole file under 350 lines: simple shapes, no comments, no blank lines, short names, one draw function.",
   "- Do not plan it out at length first: write the file straight away in one write_file call.",
 ];

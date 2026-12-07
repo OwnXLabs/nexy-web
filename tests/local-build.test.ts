@@ -46,6 +46,7 @@ test("the prompt carries the names, the fix and the file", () => {
   assert.match(promptFor("make me a pong game"), /start screen/);
   assert.match(promptFor("make me a pong game"), /under 350 lines/, "a game is asked to fit the answer's limit");
   assert.match(promptFor("Build me a simple space shooter game"), /never plain black or white/, "a game is told how to be seen playing");
+  assert.match(promptFor("Build me a simple space shooter game"), /on-screen buttons .* by touch/, "and how to be played on a phone");
   assert.doesNotMatch(promptFor("build me a website for a flower shop called Petal & Stem"), /350 lines/);
   assert.match(p, /Never invent an address, phone number[^.]*years in business, awards[^.]*claims; [^.]*\[Your address\]/, "no made-up facts");
   assert.doesNotMatch(promptFor("build me a website for a ping pong ball business"), /start screen/);
