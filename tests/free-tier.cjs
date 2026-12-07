@@ -139,15 +139,11 @@ test('the daily free limit: when it resets, and the plans (buying greyed out unt
       await note.waitFor({ timeout: 20000 });
       assert.match(await note.innerText(), /^You've used today's free messages\.\s+They reset at 8:00\sAM, in \d+ (min|h \d+ min)\./);
       assert.equal(await note.locator('a', { hasText: 'See plans' }).getAttribute('href'), '/_auth/plans');
-      if (purchases) {
-        assert.equal(await note.locator('a', { hasText: 'Get GPU credits' }).getAttribute('href'), '/_auth/plans');
-        assert.equal(await note.locator('button').count(), 0);
-      } else {
-        const buy = note.locator('button');
-        assert.deepEqual(await buy.allInnerTexts(), ['Monthly · $15', 'GPU credits · from $5']);
-        for (const x of await buy.all()) assert(await x.isDisabled(), 'checkout off: greyed out');
-        assert.match(await note.innerText(), /Coming soon/i);
-      }
+      // an account's next steps: GPU credits from OpenX Network, and Premium by card where buying is open
+      assert.equal(await note.locator('a', { hasText: 'GPU credits from OpenX Network' }).getAttribute('href'), 'https://app.openxnetwork.org/settings');
+      assert.equal(await note.locator('button').count(), 0, 'nothing greyed out to press');
+      if (purchases) assert.equal(await note.locator('a', { hasText: 'Get Premium' }).getAttribute('href'), '/_auth/plans');
+      else assert.match(await note.innerText(), /Premium by card: opening soon/i);
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `free-limit-${purchases ? 'checkout-on' : 'checkout-off'}.png`) });
       await sleep(1200);
       assert.equal(chats, 1, 'not retried');
@@ -216,8 +212,8 @@ test('welcome GPU credits: the fast lane, what each message cost, then back to t
     await o.ask('third');
     const out = o.last().locator('[data-usage=credits-out]');
     assert.match(await out.innerText(), /^Your GPU credits are used up\. From here you're on the free tier: 50 of 50 messages left today/);
-    assert.equal((await out.locator('button').all()).length, 2);
-    for (const x of await out.locator('button').all()) assert(await x.isDisabled());
+    assert.equal(await out.locator('a', { hasText: 'GPU credits from OpenX Network' }).count(), 1, 'the next step up, not greyed-out buttons');
+    assert.equal(await out.locator('button').count(), 0);
     assert.equal(await o.pill(), 'Free tier · 50 of 50 messages left today', 'too few credits for a message: the free tier');
     if (SHOTS) await o.page.screenshot({ path: path.join(SHOTS, 'usage-credits-out.png') });
     assert.deepEqual(o.errors, []);
@@ -254,6 +250,23 @@ test('credits for the home network: shown under the composer in place of the fre
     await o.page.locator('#usage').waitFor({ timeout: 20000 });
     assert.equal(await o.pill(), 'Free tier · 38 of 50 messages left today');
     await o.ctx.close();
+    // a guest at the limit: the first step up is signing in, free, and it says how many that gives
+    const reset = (Math.floor(Date.now() / 86400000) + 1) * 86400000;
+    const g = await open(b, s.base, async (p) => {
+      await p.route('**/_auth/me', (r) => r.fulfill({ json: { guest: true, free: { used: 10, cap: 10, reset_at: reset, signed_cap: 25 } } }));
+      await p.route('**/api/v1/chat', (r) => r.request().method() !== 'POST' ? r.continue()
+        : r.fulfill({ status: 429, json: { error: "You've used today's free messages.", free_cap: true, cap: 10, reset_at: reset, purchases: false } }));
+    });
+    await g.page.locator('#usage').waitFor({ timeout: 20000 });
+    assert.equal(await g.page.locator('#usage .ulink').innerText(), 'Sign in for 25 a day →');
+    assert.equal(await g.page.locator('#usage .ulink').getAttribute('href'), '/_auth/login?signin');
+    await g.page.locator('#input').fill('one more question');
+    await g.page.locator('#input').press('Enter');
+    const gnote = g.page.locator('.m.ai').last().locator('[data-free-cap]');
+    await gnote.waitFor({ timeout: 20000 });
+    assert.equal(await gnote.locator('a', { hasText: 'Sign in for 25 a day, free' }).getAttribute('href'), '/_auth/login?signin');
+    if (SHOTS) await g.page.screenshot({ path: path.join(SHOTS, 'free-limit-guest.png') });
+    await g.ctx.close();
   } finally { await b.close(); s.p.kill(); e.srv.close(); }
 });
 

@@ -3,7 +3,8 @@
 // Buying is not open yet, so its buttons are shown greyed out with "Coming soon" (purchases false).
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
-type Free = { used: number; cap: number; reset_at: number };
+// signed_cap: what signing in would give a guest a day (the gate says so only to a guest)
+type Free = { used: number; cap: number; reset_at: number; signed_cap?: number };
 type Credits = { balance: number; welcome: number; fast: boolean; purchases: boolean };
 // credits for answers from the home network (the gate's home_credits): spent from the first message where `first`,
 // otherwise once the day's free messages are used
@@ -45,10 +46,17 @@ export const resetsIn = (ms: number) => {
   const m = Math.max(1, Math.round((ms - Date.now()) / 60_000));
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
 };
-// what buying will look like: greyed out until checkout opens
-const buyButtons = (purchases: boolean) => purchases
-  ? `<a class="btn small primary" href="${PLANS}">Get GPU credits</a>`
-  : `<button type="button" class="btn small" disabled title="Coming soon">Monthly · $15</button><button type="button" class="btn small" disabled title="Coming soon">GPU credits · from $5</button><span class="usoon">Coming soon</span>`;
+// The next step up, in order: a guest signs in (more free messages a day); an account adds GPU credits from
+// OpenX Network; Premium on NEAR AI by card where buying is open. Only the steps this person can take now
+export const SIGN_IN = "/_auth/login?signin";
+const OPENX_SETTINGS = "https://app.openxnetwork.org/settings";
+const signInGives = () => { const f = now?.free; return f?.signed_cap && f.signed_cap > f.cap ? f.signed_cap : 0; };
+const buyButtons = (purchases: boolean) => {
+  const more = signInGives();
+  if (more) return `<a class="btn small primary" href="${SIGN_IN}">Sign in for ${more} a day, free</a>`;
+  return `<a class="btn small" href="${OPENX_SETTINGS}" target="_blank" rel="noopener">GPU credits from OpenX Network</a>`
+    + (purchases ? `<a class="btn small primary" href="${PLANS}">Get Premium</a>` : `<span class="usoon">Premium by card: opening soon</span>`);
+};
 
 export async function readUsage(): Promise<Usage | null> {
   if (!onCloud()) return null;
@@ -60,7 +68,7 @@ export async function readUsage(): Promise<Usage | null> {
     const hb = Number((j as { home_credits?: { balance?: unknown } }).home_credits?.balance) || 0;
     now = {
       home: hb > 0 ? { balance: hb, first: (j as { home_credits?: { first?: unknown } }).home_credits?.first === true } : undefined,
-      free: j.free ? { used: n(j.free.used), cap: n(j.free.cap), reset_at: n(j.free.reset_at) } : undefined,
+      free: j.free ? { used: n(j.free.used), cap: n(j.free.cap), reset_at: n(j.free.reset_at), signed_cap: n((j.free as { signed_cap?: unknown }).signed_cap) || undefined } : undefined,
       credits: j.credits ? { balance: n(j.credits.balance), welcome: n(j.credits.welcome), fast: j.credits.fast === true, purchases: j.credits.purchases === true } : undefined,
       plan: (() => { const p = (j as { plan?: { active?: unknown; left?: unknown; fast?: unknown } }).plan; return p?.active === true && p.fast === true ? { active: true, left: n(p.left) || undefined } : undefined; })(),
     };
@@ -126,7 +134,8 @@ function renderPill(): void {
     else { text = `<b>Free tier</b> · ${left} of ${now.free!.cap} messages left today${h ? ` · then ${some(h.balance)} credits` : ""}`; if (left <= LOW_FREE && !h) tone = "low"; }
   } else return;
   el.dataset.tone = tone;
-  el.innerHTML = `<span class="ut">${text}</span><a class="ulink" href="${paying ? USAGE : PLANS}">${paying ? "Usage" : "Go Premium"} &rarr;</a>`;
+  const more = paying ? 0 : signInGives();
+  el.innerHTML = `<span class="ut">${text}</span><a class="ulink" href="${paying ? USAGE : more ? SIGN_IN : PLANS}">${paying ? "Usage" : more ? `Sign in for ${more} a day` : "Go Premium"} &rarr;</a>`;
 }
 
 // One-time welcome: the credits that came with the account, and what they do
