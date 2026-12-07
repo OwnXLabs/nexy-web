@@ -20,7 +20,7 @@ check() { # name, command…
     # a part that cannot run here says why (a skipped node --test case, or a line "SKIP  why")
     local why; why=$(echo "$out" | sed -nE 's/^ *﹣ .* # (.+)$/\1/p; s/^SKIP  (.+)$/\1/p' | sort -u | paste -sd ';' -)
     echo "PASS  $name${why:+  (skipped: $why)}"; pass=$((pass+1))
-  else echo "FAIL  $name"; echo "$out" | grep -E "not ok|Error|expected|actual|✖" | head -8 | sed 's/^/      /'; fail=$((fail+1)); failed+=("$name"); fi
+  else echo "FAIL  $name"; echo "$out" | grep -E "not ok|Error|expected|actual|✖|^FAIL " | head -12 | sed 's/^/      /'; fail=$((fail+1)); failed+=("$name"); fi
 }
 
 echo "Building…"
