@@ -34,7 +34,7 @@ function engine() {
       }
       if (req.url === '/p/builder/v1/chat/completions') {
         s.asks.push({ user: req.headers['x-nexy-user'], ticket: req.headers['x-nexy-ticket'] || null, session: req.headers['x-session-id'], model: JSON.parse(body).upstream_model || null });
-        s.sessions.set(req.headers['x-session-id'], PAGE);
+        s.sessions.set(req.headers['x-session-id'], s.page || PAGE);
         res.writeHead(200, { 'content-type': 'text/event-stream' });
         await sleep(s.delay);
         res.write(': tool write_file\n\n');
@@ -93,6 +93,24 @@ test('a build on Nexy Cloud runs in the asking account\'s own engine with the ga
     assert.deepEqual(errors, []);
     await ctx.close();
   } finally { s.stop(); }
+});
+
+test('a paid build is tried once: a version that does not pass is shown and said plainly, not built again', { timeout: 120000 }, async () => {
+  const s = await start({ NEXY_BUILDS: '1', NEXY_ENGINE_NEXY_ENGINE_URL: e.url + '/p/nexy' });
+  try {
+    const ctx = await b.newContext({ extraHTTPHeaders: { 'x-nexy-user': 'u04', 'x-nexy-ticket': TICKET } });
+    const page = await ctx.newPage();
+    await page.goto(s.base + '/');
+    await page.locator('#input').waitFor({ timeout: 20000 });
+    e.asks = []; e.page = '<!doctype html><html><body><h1>Bean There Coffee</h1></body></html>';
+    await page.locator('#input').fill('Build me a landing page for a coffee shop called Bean There Coffee');
+    await page.locator('#input').press('Enter');
+    await page.getByText(/it may not work fully/).waitFor({ timeout: 60000 });
+    await sleep(2500);
+    assert.equal(e.asks.length, 1, 'one paid ask, no second try on its own');
+    assert.match((await page.locator('#thread .msg.ai .bub').allInnerTexts()).join('\n'), /uses your plan/);
+    await ctx.close();
+  } finally { e.page = null; s.stop(); }
 });
 
 test('a seat that ended is said as that, and "Try again" still works after the page is loaded again', { timeout: 120000 }, async () => {

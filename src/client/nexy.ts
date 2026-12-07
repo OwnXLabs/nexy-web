@@ -1046,7 +1046,7 @@ document.addEventListener("click", (e) => {
 // On a computer the engine's builder writes the page: the server checks it is what was asked,
 // the browser runs it unseen, and a failed check gets one more try, then a plain no.
 const LOCAL_BUILD_MS = 90_000;
-type LocalEnd = { type: "done"; html: string; title: string; secs: number } | { type: "failed"; error: string; check: boolean; secs: number; refused?: number };
+type LocalEnd = { type: "done"; html: string; title: string; secs: number } | { type: "failed"; error: string; check: boolean; secs: number; refused?: number; html?: string; title?: string };
 
 function followBuild(id: string, onStep: (text: string) => void): Promise<LocalEnd> {
   return new Promise((resolve) => {
@@ -1085,7 +1085,9 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
   // idle: the last version ran cleanly but did not work (no words, a blank or still game)
   let fix = again?.error ?? "", why = "", checked = false, idle = false, refused = false, buildId = "";
   try {
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    // on Nexy Cloud a build is paid from the person's plan: one try, never a second one they did not ask for
+    const tries = inCloud ? 1 : 2;
+    for (let attempt = 1; attempt <= tries; attempt++) {
       if (attempt === 2) { status(holder, "That version did not pass my checks. Trying once more…"); gen.live("Trying once more"); }
       let started: { id?: string; error?: string };
       try {
@@ -1104,10 +1106,24 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
       const failed = (error: string) => logBuildFailure({ build: buildId, kind: game ? "game" : "web_app", brief, ms: Date.now() - t0, error, builder: "engine" });
       // the model server refused (offline, daily limit, code expired): its words, no second try
       if (r.type === "failed" && r.refused) { why = r.error; refused = true; failed(r.error); break; }
+      // paid for already: on Nexy Cloud a version that did not pass a check is shown, said plainly, not thrown away
+      const showAnyway = (html: string, title: string, reason: string) => {
+        failed(reason);
+        const made = { title: (title || titleFor(brief)).replace(/\s+/g, " ").trim().slice(0, 48) || "Your build", meta: `Built on ${here}`, html };
+        const output = game ? gameArtifact(made) : htmlArtifact({ ...made, url: siteHost });
+        output.id = buildId;
+        noteBuild({ brief, deliverable: "web_app", id: buildId, outcome: "done" });
+        gen.replaceWith(output);
+        push("ai", `Here it is, ${ON_RIGHT}, but it may not work fully: ${esc(reason.split(/[:;]/)[0])}. Ask me to change something, or press Try again for a new version (that uses your plan).`);
+        window.dispatchEvent(new CustomEvent("nexy:files-changed"));
+        saveChat();
+      };
+      if (r.type === "failed" && inCloud && r.html) { showAnyway(r.html, r.title || "", r.error); return; }
       if (r.type === "failed") { why = r.error; checked ||= r.check; idle = false; fix = r.check ? r.error : ""; failed(r.error); continue; }
       status(holder, "Running it to check it works…");
       gen.live("Running it to check it works");
       const g = await renderGate(r.html, buildKind(brief));
+      if (!g.ok && inCloud) { showAnyway(r.html, r.title, g.why); return; }
       if (!g.ok) { why = fix = g.why; checked = true; idle = !!g.idle; failed(g.why); continue; }
       const secs = Math.round((Date.now() - t0) / 1000);
       const made = { title: (r.title || titleFor(brief)).replace(/\s+/g, " ").trim().slice(0, 48) || "Your build", meta: `Built on ${here} · ${secs}s`, html: r.html };

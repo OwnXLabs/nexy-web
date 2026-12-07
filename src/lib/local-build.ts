@@ -203,7 +203,7 @@ async function messages(user: string, session: string): Promise<any[]> {
 export type BuildEvent =
   | { type: "step"; text: string }
   | { type: "done"; html: string; title: string; secs: number }
-  | { type: "failed"; error: string; check: boolean; secs: number; refused?: number };
+  | { type: "failed"; error: string; check: boolean; secs: number; refused?: number; html?: string; title?: string };
 
 interface Job { who: string; events: BuildEvent[]; subs: Set<(e: BuildEvent) => void>; done: boolean; at: number }
 const JOBS = new Map<string, Job>();
@@ -248,8 +248,9 @@ async function run(id: string, brief: string, fix: string, emit: (e: BuildEvent)
   }
   emit({ type: "step", text: "Checking it" });
   const why = checkPage(html, brief);
-  if (why) return emit({ type: "failed", error: why, check: true, secs: secs() });
   const title = decode(/<title[^>]*>([^<]{1,80})<\/title>/i.exec(html)?.[1] ?? "").trim();
+  // on Nexy Cloud the page was paid for: it goes back with the reason, for the person to see and judge
+  if (why) return emit({ type: "failed", error: why, check: true, secs: secs(), ...(CLOUD && html ? { html: offline(html), title } : {}) });
   emit({ type: "done", html: offline(html), title, secs: secs() });
 }
 
