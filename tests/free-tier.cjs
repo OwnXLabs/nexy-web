@@ -257,6 +257,7 @@ test('credits for the home network: shown under the composer in place of the fre
       await p.route('**/api/v1/chat', (r) => r.request().method() !== 'POST' ? r.continue()
         : r.fulfill({ status: 429, json: { error: "You've used today's free messages.", free_cap: true, cap: 10, reset_at: reset, purchases: false } }));
     });
+    await g.page.setViewportSize({ width: 390, height: 640 });
     await g.page.locator('#usage').waitFor({ timeout: 20000 });
     assert.equal(await g.page.locator('#usage .ulink').innerText(), 'Sign in for 25 a day →');
     assert.equal(await g.page.locator('#usage .ulink').getAttribute('href'), '/_auth/login?signin');
@@ -265,6 +266,9 @@ test('credits for the home network: shown under the composer in place of the fre
     const gnote = g.page.locator('.m.ai').last().locator('[data-free-cap]');
     await gnote.waitFor({ timeout: 20000 });
     assert.equal(await gnote.locator('a', { hasText: 'Sign in for 25 a day, free' }).getAttribute('href'), '/_auth/login?signin');
+    await sleep(800);
+    const seen = await g.page.evaluate(() => { const a = [...document.querySelectorAll('[data-free-cap] a')].pop().getBoundingClientRect(), box = document.querySelector('.composer').getBoundingClientRect(); return a.bottom <= box.top + 1; });
+    assert.equal(seen, true, 'the card\'s steps are scrolled into view above the message box');
     if (SHOTS) await g.page.screenshot({ path: path.join(SHOTS, 'free-limit-guest.png') });
     await g.ctx.close();
   } finally { await b.close(); s.p.kill(); e.srv.close(); }

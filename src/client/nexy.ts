@@ -2234,6 +2234,8 @@ async function playChat(text: string, priv = false): Promise<void> {
     // Ollama killed mid-answer lost the words already shown and ended on a raw error
     holder.querySelector(".bub")!.innerHTML = e instanceof FreeCapError ? capCard(e.resetAt, e.message, e.purchases) : unreachable(e) ? esc(away())
       : `${kept ? bubbleText(closeBold(kept)) : ""}<div class="feednote bad" data-interrupted="1">${kept ? "This answer stopped before it finished." : "The model on this machine did not answer."} <span class="faint">(${esc((e as Error).message)})</span> <button type="button" class="btn small" data-ask-again="${esc(text)}">Ask again</button></div>`;
+    // the limit card's steps up sat under the message box on a phone until scrolled to (7 Dec 2026): show all of it
+    if (e instanceof FreeCapError) requestAnimationFrame(() => holder.scrollIntoView({ block: "end", behavior: "smooth" }));
   } finally {
     browsing?.stop();
     delete holder.dataset.pending;
