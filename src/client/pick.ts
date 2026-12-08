@@ -43,13 +43,23 @@ function setPicking(on: boolean): void {
   if (t) t.textContent = on ? "Click a part" : "Select";
 }
 
+// "button.btn: Send my request" is how the page names a part; a person reads: the “Send my request” button
+const WORDS: Record<string, string> = { button: "button", a: "link", img: "picture", h1: "heading", h2: "heading", h3: "heading", h4: "heading", p: "paragraph",
+  section: "section", header: "top of the page", footer: "footer", nav: "menu", li: "list item", form: "form", table: "table", figure: "picture", ul: "list", ol: "list", main: "page", article: "section", aside: "side section" };
+export function plainPart(label: string): string {
+  const [tag, ...rest] = label.split(":");
+  const word = WORDS[tag.split(/[.#]/)[0].trim().toLowerCase()] ?? "part";
+  const text = rest.join(":").trim();
+  return text ? `the “${text.slice(0, 40)}” ${word}` : `this ${word}`;
+}
+
 function chip(): void {
   const el = $("#pickChip");
   if (!el) return;
   el.hidden = !current;
   if (!current) return;
   el.innerHTML = `<span>Editing: <b></b></span><button type="button" aria-label="Stop editing this part">×</button>`;
-  el.querySelector("b")!.textContent = current.label;
+  el.querySelector("b")!.textContent = plainPart(current.label);
   el.querySelector("button")!.addEventListener("click", clearPick);
 }
 
@@ -92,5 +102,6 @@ if (typeof window !== "undefined") window.addEventListener("message", (e: Messag
   setPicking(false);
   chip();
   const inp = $<HTMLTextAreaElement>("#input");
-  if (inp) { inp.placeholder = `Say what to change in ${current.label.split(":")[0]}`; inp.focus(); }
+  if (inp) { inp.placeholder = `Say what to change in ${plainPart(current.label)}`; inp.focus(); }
+  window.dispatchEvent(new CustomEvent("nexy:picked"));
 });

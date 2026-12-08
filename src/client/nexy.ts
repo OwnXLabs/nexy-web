@@ -24,7 +24,7 @@ import { handleEdit, editablePage, applyRevision } from "./edit-loop";
 import { installReporter, openReporter, type ReportThread } from "./problem-report";
 import { screenArtifact, screenAvailable, takeControlFor } from "./screen-view";
 import { takeoverAsk } from "./takeover";
-import { pickedFor, clearPick, renderedFor, type Picked } from "./pick";
+import { pickedFor, clearPick, renderedFor, plainPart, type Picked } from "./pick";
 import { initPrivate, guard, conversation as privateConversation, isPrivate, privateConversationId, noteEphemeralDoc, setPrivate } from "./private";
 import { matchSocial, playSocial } from "./social";
 import { buildsHere, hasApp, hasStudio, here, inCloud, isBeta, notHereYet, siteHost, imagesOff, imagesOn, onGuestCode, sharedImages, sharedOn, TEXT_ONLY } from "./place";
@@ -2449,19 +2449,28 @@ const lastAiSaidDone = () => {
   return /^\s*Done\b|\bDone\b[.—-]/.test(last);
 };
 
+// The built page a change can land on. On a wide screen it is the one open on the right. On a phone the result and
+// the chat are never on screen together, so it is this chat's page whether or not it is the view showing.
+const pageInReach = (): boolean => {
+  const e = editablePage();
+  return !!e && (isOpen() || (matchMedia("(max-width: 820px)").matches && currentArtifact()?.id === e.id));
+};
 const revisesOpenPage = (text: string, kind: Parameters<typeof asksToChangePage>[1]) =>
-  asksToChangePage(text, kind) && isOpen() && !!editablePage();
+  asksToChangePage(text, kind) && pageInReach();
+// "rebuild it with those changes": the changes are in what was just said, so they go along
+const POINTS_BACK = /(?:those|these|that|the|your|all)\s+(?:\w+\s+)?(?:changes?|changed|ideas?|suggestions?|points?|things?)|as (?:you )?(?:said|suggested|described)|(?:do|apply) (?:it|that|them|those)/i;
 
 async function playRevise(text: string, priv: boolean, part?: Picked | null): Promise<void> {
   const { push, conversation } = captureWork();
   const page = editablePage();
   if (!page) return;
   const holder = push("ai", "");
-  status(holder, part ? `Changing ${part.label.split(":")[0]} in “${plainName(page.title)}”` : `Changing “${plainName(page.title)}” on this machine`, typicalMs("chat"));
+  status(holder, part ? `Changing ${plainPart(part.label)} in “${plainName(page.title)}”` : `Changing “${plainName(page.title)}”`, typicalMs("chat"));
   // a part picked on the page: name it and quote it, so the edit lands there and nowhere else
+  const before = POINTS_BACK.test(text) ? [...conversation(priv)].reverse().find((t) => t.role === "assistant")?.content?.slice(0, 2500) : "";
   const instruction = part
     ? `Change only this part of the page and leave everything else as it is. The part (${part.label}, at ${part.path}) is currently:\n${part.html}\n\nThe change: ${text}`
-    : text;
+    : before ? `${text}\n\nWhat was just discussed, for what "those changes" means:\n${before}` : text;
   const bub = holder.querySelector(".bub")!;
   try {
     type Revised = { html?: string; say?: string; missed?: number; unmet?: string[]; error?: string };
@@ -2495,7 +2504,7 @@ async function playRevise(text: string, priv: boolean, part?: Picked | null): Pr
 // colours, images, products with prices), then its words. Questions about the page are
 // answered from what is there ("what colour is the header?"), not from memory of the request.
 function openPage(): { title: string; text: string } | undefined {
-  const p = isOpen() ? editablePage() : null;
+  const p = pageInReach() ? editablePage() : null;
   if (!p) return undefined;
   const doc = new DOMParser().parseFromString(renderedFor(p.id) || p.source, "text/html");
   const clean = (t: string | null | undefined, n = 80) => (t ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -2660,7 +2669,7 @@ async function send(text: string, shown?: HTMLElement): Promise<void> {
     const intent = retryOf(text, lastOfChat()) ?? (imageNext && describesImage(text) ? { kind: "generate" as const, medium: "image" as const, prompt: text.trim() } : classify(text));
     // what this computer's model can't do is held back before it runs (src/client/capability.ts)
     if (caps && !conn) {
-      const revises = !!(pickedFor(editablePage()?.id) && isOpen()) || revisesOpenPage(text, intent.kind);
+      const revises = !!(pickedFor(editablePage()?.id) && pageInReach()) || revisesOpenPage(text, intent.kind);
       const task = taskOf(intent, text, revises);
       const v = verdictFor(caps, task);
       if (v === "block") { pushBlock(gateCard(task, caps)); return; }
@@ -2676,7 +2685,7 @@ async function send(text: string, shown?: HTMLElement): Promise<void> {
     } else if (connectorAsk(text, conversation(nowPrivate) ?? [])) {
       // the owner's own mail or files: read through the connected app, never a chart search or a build
       await playChat(text, nowPrivate);
-    } else if (pickedFor(editablePage()?.id) && isOpen()) {
+    } else if (pickedFor(editablePage()?.id) && pageInReach()) {
       // the person picked a part of the page: this message is about that part
       const part = pickedFor(editablePage()?.id);
       clearPick();
@@ -2983,20 +2992,19 @@ async function boot(): Promise<void> {
   $("#betaBtn")?.addEventListener("click", () => openReporter());
   // "Report this chat" passes that thread; the header buttons pass nothing
   addEventListener("nexy:report", (e) => openReporter((e as CustomEvent<ReportThread | undefined>).detail));
+  addEventListener("nexy:picked", () => { if (matchMedia("(max-width: 820px)").matches) closeCanvas(); });
   $("#cvEdit")?.addEventListener("click", () => {
     const inp = $<HTMLTextAreaElement>("#input");
     if (!inp) return;
-    // a start that fits what is open; the box lights up so the change is seen
+    // a hint that fits what is open, not words put in the box; the box lights up so it is seen
     const kind = currentArtifact()?.kind;
-    inp.value = kind === "html" ? "Change the headline to "
-      : kind === "game" ? "Change the game so "
-      : kind === "image" ? "Make a new version of this image with "
-      : kind === "diagram" ? "Change the diagram so "
-      : "Change it so ";
+    inp.placeholder = kind === "html" ? "What should change? e.g. make the headline shorter"
+      : kind === "game" ? "What should change in the game?"
+      : kind === "image" ? "Describe the new version of this image"
+      : kind === "diagram" ? "What should change in the diagram?"
+      : "What should change?";
     if (!inp.offsetParent || inp.getBoundingClientRect().width < 10 || matchMedia("(max-width: 820px)").matches) closeCanvas(); // on a phone the result covers the chat: back to it, where the box is
     inp.focus();
-    inp.setSelectionRange(inp.value.length, inp.value.length);
-    inp.dispatchEvent(new Event("input"));
     inp.closest(".composer, form, .inbar")?.classList.add("nudge");
     setTimeout(() => inp.closest(".composer, form, .inbar")?.classList.remove("nudge"), 1200);
   });

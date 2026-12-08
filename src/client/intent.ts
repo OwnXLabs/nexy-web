@@ -270,7 +270,7 @@ export function splitTasks(text: string): [string, string] | null {
 // section") edits that page: not a new build, and not chat, which cannot touch the page. Asking
 // for something new ("build me a shop", "a new website") still builds.
 const NEW_THING = /\b(?:new|another|different|second|separate|fresh)\s+(?:\w+\s+){0,2}(?:website|site|web ?app|app|game|landing page|diagram|project|plan|deck)\b|\bfrom scratch\b|\bstart (?:over|again)\b|\b(?:build|create|design|make|give|write|generate|draw|plan)\s+(?:me\s+)?(?:a|an)\s/i;
-const CHANGES_PAGE = /\b(?:make|change|update|add|remove|delete|drop|use|set|turn|switch|replace|swap|move|put|rename|increase|decrease|enlarge|shrink|redo|fix|tweak|edit|adjust|hide|include|insert|bigger|smaller|larger|darker|lighter|bolder|brighter|rounder|rounded|centre|center|align)\b/i;
+const CHANGES_PAGE = /\b(?:make|change|update|add|remove|delete|drop|use|set|turn|switch|replace|swap|move|put|rename|increase|decrease|enlarge|shrink|redo|rebuild|restyle|redesign|recolou?r|improve|fix|tweak|edit|adjust|hide|include|insert|bigger|smaller|larger|darker|lighter|bolder|brighter|rounder|rounded|centre|center|align)\b/i;
 const ASKS_ABOUT = /^\s*(?:what|how|why|when|where|who|which|whose|is|are|was|were|does|do|did|has|have|tell me|explain|describe|summari[sz]e)\b/i;
 export function asksToChangePage(text: string, kind: Intent["kind"]): boolean {
   if (kind !== "make" && kind !== "build" && kind !== "chat") return false;
