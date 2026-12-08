@@ -1114,7 +1114,9 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
         output.id = buildId;
         noteBuild({ brief, deliverable: "web_app", id: buildId, outcome: "done" });
         gen.replaceWith(output);
-        push("ai", `Here it is, ${ON_RIGHT}, but it may not work fully: ${esc(reason.split(/[:;]/)[0])}. Ask me to change something, or press Try again for a new version (that uses your plan).`);
+        // a page that wants live data from another site: said as what it means, since no change to the page fixes it
+        const live = /outside the page/.test(reason) ? " Pages built here cannot load live data from other sites yet, so that part stays empty." : "";
+        push("ai", `Here it is, ${ON_RIGHT}, but it may not work fully: ${esc(reason.split(/[:;](?!\/\/)/)[0])}.${live} Ask me to change something, or press Try again for a new version (that uses your plan).`);
         window.dispatchEvent(new CustomEvent("nexy:files-changed"));
         saveChat();
       };
@@ -2496,7 +2498,11 @@ async function playRevise(text: string, priv: boolean, part?: Picked | null): Pr
       (d.missed ? `<div class="feednote" style="margin-top:6px">${d.missed} part${d.missed === 1 ? "" : "s"} of the change did not match the page and ${d.missed === 1 ? "was" : "were"} skipped.</div>` : "");
     conversation(priv).push({ role: "user", content: text }, { role: "assistant", content: `I changed the page in the work pane: ${say}` });
   } catch (e) {
-    bub.innerHTML = `I could not change the page: <code>${esc(errText(e))}</code> Nothing on it was changed.`;
+    // the model answered with nothing that fits this page: said in plain words, with what to try
+    const msg = errText(e), none = /did not return a change|changes matched the page|wrote no change/.test(msg);
+    bub.innerHTML = none
+      ? "I could not make that change to the page, so nothing on it was changed. Ask for one smaller change at a time, saying where on the page it goes."
+      : `I could not change the page: <code>${esc(msg)}</code> Nothing on it was changed.`;
   }
 }
 

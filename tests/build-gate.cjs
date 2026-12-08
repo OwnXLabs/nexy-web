@@ -76,3 +76,11 @@ test('the reasons are plain and say what to fix', async () => {
   assert.equal((await gate(BROKEN['a website that throws'][1], 'site')).idle, undefined);
   assert.equal((await gate(BROKEN['a website of one line'][1], 'site')).idle, true);
 });
+
+// a tester asked for a trading app with prices from an exchange (8 Dec 2026): the reason names the site, with no
+// "://" in it for the chat's sentence to stop at
+test('a page that asks another site for data is kept back, and the reason names the site', async () => {
+  const r = await gate(page('<h1>BTC signals</h1>' + WORDS, 'fetch("https://api.example.com/api/v3/klines?symbol=BTCUSDT&interval=1h").catch(function(){})'), 'app');
+  assert.equal(r.ok, false);
+  assert.equal(r.why, 'it tried to load something from outside the page (api.example.com)');
+});

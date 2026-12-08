@@ -22,7 +22,11 @@ export const POST: APIRoute = async ({ request }) => {
     return json(r);
   } catch (e) {
     if (e instanceof Busy) return json({ error: e.message }, 429);
-    if (e instanceof NoChange) return json({ error: e.message }, 422);
+    // counted, never the words: how often a change cannot be made, and on how large a page
+    if (e instanceof NoChange) {
+      console.warn(JSON.stringify({ at: new Date().toISOString(), endpoint: "revise", result: "no-change", error: e.message, pageChars: html.length, askChars: instruction.length }));
+      return json({ error: e.message }, 422);
+    }
     return json({ error: (e as Error).message }, 502);
   }
 };

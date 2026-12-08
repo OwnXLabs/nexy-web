@@ -212,7 +212,9 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 export function judge(d: Seen, kind: BuildKind = "app"): GateResult {
   const overlaps = Number(d.overlaps) || 0;
   const no = (why: string, idle = false): GateResult => ({ ok: false, why, overlaps, ...(idle ? { idle } : {}) });
-  if (d.blocked?.length) return no(`it tried to load something from outside the page (${String(d.blocked[0]).slice(0, 80)})`);
+  // the site's name alone: a whole address is long, and its "://" was read as the end of the sentence (8 Dec 2026)
+  const site = (u: string) => { try { return new URL(u).host || u; } catch { return u; } };
+  if (d.blocked?.length) return no(`it tried to load something from outside the page (${site(String(d.blocked[0])).slice(0, 80)})`);
   if (d.errors?.length) return no(`it throws an error when it runs: ${String(d.errors[0]).slice(0, 160)}`);
   if (kind === "site") {
     if (d.text < SITE_TEXT) return no(`the website has almost no words on it: ${d.text} characters of text, where a real page has headings and paragraphs about the business, at least ${SITE_TEXT} characters`, true);
