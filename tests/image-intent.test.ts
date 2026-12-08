@@ -72,3 +72,11 @@ test("held-out examples with no image just before: never an image without a verb
   for (const t of [...HELD_IN, ...HELD_OUT]) assert.equal(image(t), null, t);
   for (const t of ["paint a cosy cabin in a snowy forest", "an illustration of a bowl of ramen", "generate a picture of a golden retriever puppy"]) assert.ok(image(t), t);
 });
+
+test("asking what Nexy does is a question for the chat; asking for one thing still starts it", () => {
+  for (const t of ["Can you make pictures and build websites for me?", "can you build websites?", "Do you make games or apps?", "Are you able to do pictures, or only text?"])
+    assert.equal(classify(t).kind, "chat", t);
+  assert.equal(classify("Can you build a website for my bakery?").kind, "make");
+  assert.equal(classify("Can you make an image of a red fox?").kind, "generate");
+  assert.equal(classify("Can you build me a game about cats?").kind, "make");
+});

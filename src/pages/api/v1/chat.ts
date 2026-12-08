@@ -59,6 +59,15 @@ const GUEST_ON = guestHere() ? guestOn() : null;
 const SHARED_ON = !GUEST_ON && process.env.NEXY_STUDIOS === "off" && sharedHere() ? guestOn() : null;
 // images are made there on request (api/v1/image), so the model never says it can't
 const IMAGES_THERE = sharedImagesUrl() ? " Nexy makes images there when asked." : "";
+// what the page around the chat does by itself, so a request it did not catch is never denied or made up
+const CLOUD_DOES = [
+  "In this chat you write text. Nexy itself does two more things when a message asks for them in plain words:",
+  ...(sharedImagesUrl() ? ["it makes a picture when the message starts like \"Make an image of a red fox\";"] : []),
+  "it builds a website or a game, on the Premium plan, when the message starts like \"Build me a website for my bakery\".",
+  "If the user asks you for a picture, a website, a game, an app or a file and you were given the request as chat, it was",
+  "not recognised. Never say it cannot be done, and never say that anything was built, created, generated or saved: nothing was.",
+  "Tell them, in their own language, to send it again starting with those English words.",
+];
 const WHERE = GUEST_ON
   ? [
     `You are Nexy on this computer, used as a guest of ${GUEST_ON}: your answers are written by that Own 1's AI, reached over the network.`,
@@ -74,13 +83,7 @@ const WHERE = GUEST_ON
     "You are Nexy, the assistant in Nexy Cloud, hosted by OwnX on servers it operates.",
     "Everything you do runs on this server. Web searches go out through its private search engine;",
     "nothing else leaves it unless the user is asked first.",
-    // what the page around this chat does by itself, so a request it did not catch is never denied or made up
-    "In this chat you write text. Nexy itself does two more things when a message asks for them in plain words:",
-    ...(sharedImagesUrl() ? ["it makes a picture when the message starts like \"Make an image of a red fox\";"] : []),
-    "it builds a website or a game, on the Premium plan, when the message starts like \"Build me a website for my bakery\".",
-    "If the user asks you for a picture, a website, a game, an app or a file and you were given the request as chat, it was",
-    "not recognised. Never say it cannot be done, and never say that anything was built, created, generated or saved: nothing was.",
-    "Tell them, in their own language, to send it again starting with those English words.",
+    ...CLOUD_DOES,
   ]
   : [
     `You are Nexy, the assistant on ${process.env.NEXY_STUDIOS === "off" ? "this computer" : "an Own1 machine"}. You are not a cloud service.`,
@@ -177,6 +180,7 @@ function systemPrompt(ctx: unknown, priv = false, docs: unknown = null, isEval =
       "answer from the search results' own titles and summaries and say they are headlines only. Say you",
       "cannot check only when the search itself returned nothing, and then do not fill in current facts",
       "from memory. Never invent sources, numbers or activity.",
+      ...CLOUD_DOES,
     ].join("\n");
   }
   const lines: string[] = [

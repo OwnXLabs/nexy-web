@@ -151,6 +151,10 @@ function namesDeliverable(s: string): boolean {
 const QUESTION = /\?|^\s*(?:what|how|why|when|where|who|which|can|could|do|does|did|is|are|was|should|would|will|tell|explain)\b/i;
 const ABOUT_EXISTING = /\b(?:my|our|your|the|this|that)\s+(?:\w+\s+)?(?:site|website|app|page|game)\b|\b(?:is|was|are|isn't|doesn't|broken|down|slow|error)\b/i;
 
+// "can you make pictures and build websites?" asks what Nexy does: answered in the chat, nothing is started
+const ASKS_WHAT_IT_DOES = /^\s*(?:(?:hey\s+)?nexy[,\s]+)?(?:can|could|do|are)\s+you\b[^.!\n]*\b(?:websites|web ?sites|web ?pages|apps|games|pictures|images|photos|tools|dashboards|videos|music|songs)\b[^.!\n]*\?\s*$/i;
+const NAMES_ONE = /\b(?:a|an|my|our|this|that|the)\s+(?:\w+\s+){0,3}(?:website|web ?site|web ?page|landing page|app|game|picture|image|photo|tool|dashboard|logo|song|beat)\b/i;
+
 const PAINT_ASK = /\b(?:i want to|i'd like to|i wanna|let me|can i)\s+(?:draw|paint|sketch|doodle)\b|\bdraw (?:a |some )?paint(?:ing)?\b|\bdrawing (?:pad|board)\b/i;
 
 export function classify(text: string): Intent {
@@ -159,6 +163,7 @@ export function classify(text: string): Intent {
   if (/^\s*(?:help|what can you do|what do you do)\s*[?.!]*\s*$/i.test(s)) return { kind: "help" };
   const retry = retryOf(s, null);
   if (retry) return retry;
+  if (ASKS_WHAT_IT_DOES.test(s) && !NAMES_ONE.test(s)) return { kind: "chat" };
   if (/\b(?:paint|drawing|sketch)\s*(?:app|pad|canvas|workspace)\b|\bcanvas to draw\b|^\s*(?:open\s+)?(?:paint|sketch(?:pad)?)\s*$/i.test(s)) return { kind: "paint" };
   if (PAINT_ASK.test(s) && !DIAGRAM.test(s)) return { kind: "paint" };
   if (/\b(show|what|list|see)\b.*\b(connections?|connected|reach|access)\b/i.test(s)) return { kind: "connections" };
