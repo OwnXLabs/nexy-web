@@ -59,7 +59,13 @@ function stripLead(s: string): string {
 }
 
 // "an image of a fox in the snow": an image asked for without a verb
-const IMAGE_OF = /^\s*(?:an?\s+)?(?:image|picture|photo|illustration|painting|drawing|artwork)\s+(?:of|showing)\s+\S/i;
+// "an image of…", and the way people write a prompt for a picture: "A highly detailed, cinematic photograph of…".
+// The describing words in between are only that: a sentence about a picture ("I love this photo of you") is not one.
+const IMAGE_NOUN = "(?:image|picture|photo(?:graph)?|illustration|painting|drawing|artwork|portrait|render(?:ing)?)";
+const IMAGE_PLAIN = new RegExp(`^\\s*(?:an?\\s+)?${IMAGE_NOUN}\\s+(?:of|showing)\\s+\\S`, "i");
+const IMAGE_DESCRIBED = new RegExp(`^\\s*an?\\s+((?:[\\w-]+,?\\s+){1,7}?)${IMAGE_NOUN}\\s+(?:of|showing|featuring)\\s+\\S`, "i");
+const NOT_DESCRIBING = /\b(?:i|you|we|he|she|they|it|my|your|our|this|that|is|are|was|were|be|have|has|had|love|like|want|need|saw|see|took|here|there|of|in|on|at|for|with|and|or|but)\b/i;
+const IMAGE_OF = { test: (t: string): boolean => IMAGE_PLAIN.test(t) || (() => { const m = IMAGE_DESCRIBED.exec(t); return !!m && !NOT_DESCRIBING.test(m[1]); })() };
 // "make an image" with nothing to show: asked what it should show
 const IMAGE_ALONE = /^(?:an?\s+)?(?:new\s+)?(?:image|picture|photo|illustration|artwork|drawing|painting)(?:\s+for me)?\s*[.!]*$/i;
 export const IMAGE_WHAT = "What should the image show? Describe it in a few words, like “a small red bicycle by a lake”.";

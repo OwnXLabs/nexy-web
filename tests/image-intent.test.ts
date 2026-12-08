@@ -18,6 +18,15 @@ test("an image asked for with a verb or as 'an image of…' is an image, with it
   assert.equal(image("Make a logo for my bakery"), "my bakery");
 });
 
+test("a prompt written the way people write them for pictures is an image; a sentence about a picture is not", () => {
+  const long = "A highly detailed, cinematic full-body photograph of Nexy, a sleek and agile advanced robotic android";
+  assert.equal(classify(long).kind, "generate", long);
+  assert.equal(classify("An ultra-realistic portrait of an old fisherman at dawn").kind, "generate");
+  assert.equal(classify("a soft watercolour painting of a lighthouse").kind, "generate");
+  for (const t of ["I love this photo of my dog", "A friend of mine took a picture of the harbour", "A report with a picture of the team is due Friday", "a small red bicycle"])
+    assert.notEqual(classify(t).kind, "generate", t);
+});
+
 test("'make an image' with nothing to show asks what it should show", () => {
   for (const t of ["Make an image", "make a picture", "Create an image.", "generate an image for me"]) assert.equal(classify(t).kind, "imageWhat", t);
   assert.match(IMAGE_WHAT, /What should the image show\?/);

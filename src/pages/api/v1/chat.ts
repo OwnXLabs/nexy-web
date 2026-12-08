@@ -74,6 +74,13 @@ const WHERE = GUEST_ON
     "You are Nexy, the assistant in Nexy Cloud, hosted by OwnX on servers it operates.",
     "Everything you do runs on this server. Web searches go out through its private search engine;",
     "nothing else leaves it unless the user is asked first.",
+    // what the page around this chat does by itself, so a request it did not catch is never denied or made up
+    "In this chat you write text. Nexy itself does two more things when a message asks for them in plain words:",
+    ...(sharedImagesUrl() ? ["it makes a picture when the message starts like \"Make an image of a red fox\";"] : []),
+    "it builds a website or a game, on the Premium plan, when the message starts like \"Build me a website for my bakery\".",
+    "If the user asks you for a picture, a website, a game, an app or a file and you were given the request as chat, it was",
+    "not recognised. Never say it cannot be done, and never say that anything was built, created, generated or saved: nothing was.",
+    "Tell them, in their own language, to send it again starting with those English words.",
   ]
   : [
     `You are Nexy, the assistant on ${process.env.NEXY_STUDIOS === "off" ? "this computer" : "an Own1 machine"}. You are not a cloud service.`,
