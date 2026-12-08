@@ -57,14 +57,14 @@ test('a computer without an Own1: no engine name, no search it lacks, a panel th
 
   // with web search configured on the computer, the privacy line describes it
   const withSearch = await sections({ NEXY_STUDIOS: 'off', NEXY_SEARXNG_URL: DEAD }, ['security']);
-  assert.match(withSearch.security, /own search, never through OwnX\. The search engines it asks see your query and this computer's IP address, and so do pages Nexy opens/);
+  assert.match(withSearch.security, /searches the web only when you ask it to\. The search goes straight from this computer to the search engines\. They see your question and this computer's internet address\. So do the pages Nexy opens/);
   assert.doesNotMatch(withSearch.security, /only thing that leaves/, 'the IP address leaves too');
 });
 
 test('a real choice of engines is the one place their names show', { timeout: 60000 }, async () => {
   const t = await sections({ NEXY_AGENT_URL: DEAD, NEXY_AGENT_KEY: 'k', NEXY_ENGINES: 'nexy-engine', NEXY_ENGINE_NEXY_ENGINE_URL: DEAD }, ['nexy', 'security']);
   assert.match(t.nexy, /Agent engine/);
-  assert.match(t.security, /own search/, 'an Own1 has its own search');
+  assert.match(t.security, /searches the web only when you ask/, 'an Own1 has its own search');
 });
 
 // About names the version and says how updates arrive

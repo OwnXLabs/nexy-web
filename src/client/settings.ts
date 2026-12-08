@@ -63,7 +63,7 @@ const pickedVoice = () => (voices.some((v) => v.id === P.voice) ? P.voice : loca
 // memory across chats and routines: the box owner's, so offered only where the server allows them,
 // and only where the engine in use keeps them
 const boxRows = (c: Caps): string => !boxHere
-  ? row("Memory and routines", not(inCloud ? "Not on Nexy Cloud" : "Not here"), "Remembering things between chats, and running a prompt later or on a schedule, work on a Nexy you own, such as an Own1")
+  ? row("Memory and routines", not(inCloud ? "Not on Nexy Cloud" : "Not here"), "Remembering things between chats, and running a prompt later or on a schedule, work on a Nexy you own")
   : (c.memory ? row("Memory", `<button class="btn small" type="button" data-act="mem">What Nexy remembers</button>`, "List, export or forget the conversations the agent keeps")
     : row("Memory", not("None to show"), "This engine keeps no memory Nexy can show")) +
     (c.routines ? row("Routines", `<button class="btn small" type="button" data-act="routines">Show routines</button>`, "Prompts that run on a schedule or when an email or file arrives, on this machine")
@@ -90,7 +90,7 @@ async function section(sec: string): Promise<string> {
       boxRows(caps) +
       `<div class="sbtns"><button class="btn small" type="button" data-act="testVoice">Test the voice</button></div>`;
   }
-  if (sec === "team" && !hasApp("startup")) return `<h3>Team</h3><p class="sp">${inCloud ? "Teams are not on Nexy Cloud yet." : "Teams are not available on this computer."} On an Own1, Nexy can split a plan between several AI agents that each do part of the work. Here, Nexy works as one assistant.</p>`;
+  if (sec === "team" && !hasApp("startup")) return `<h3>Team</h3><p class="sp">${inCloud ? "Teams are not on Nexy Cloud yet." : "Teams are not available on this computer."} With a team, Nexy splits a plan between several AI agents that each do part of the work. Here, Nexy works as one assistant.</p>`;
   if (sec === "team") {
     const live = H.projects().filter((p) => p.taskCount && p.doneCount < p.taskCount);
     return `<h3>Team</h3><p class="sp">Own Startup staffs plans from a fixed roster. Each role runs on this machine, one task at a time; there is no per-agent budget because nothing is paid for.</p>` +

@@ -2905,7 +2905,7 @@ function wireProfile(): void {
       m.classList.remove("open");
       if (guest) { location.href = "/_auth/login?signin=1"; return; }
       out.disabled = true;
-      try { await fetch("/_auth/logout", { method: "POST" }); } catch (e) { console.warn("[nexy] sign-out request failed", e); }
+      try { await fetch("/_auth/logout", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); } catch (e) { console.warn("[nexy] sign-out request failed", e); }
       location.href = "/_auth/login";
     });
   }
