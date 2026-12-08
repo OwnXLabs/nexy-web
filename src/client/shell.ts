@@ -99,6 +99,8 @@ function revive(html: string): DocumentFragment {
   t.content.querySelectorAll<HTMLElement>("*").forEach((el) => {
     for (const a of [...el.attributes]) if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) el.removeAttribute(a.name);
   });
+  // a rating belonged to that visit: its thumbs and note are not brought back as dead buttons
+  t.content.querySelectorAll(".rate,.macts [data-r]").forEach((n) => n.remove());
   // "Ask again" on an interrupted answer still works: it only sends the question again; the
   // phone's "in the work view" only opens the pane
   // and so does "Try again" on a job that failed: it asks again for what was asked (nexy.ts)
@@ -393,7 +395,7 @@ export function newChat(opts: { inProject?: boolean } = {}): void {
   selected();
   H.showTab("chat");
   H.renderSide();
-  ($("#input") as HTMLTextAreaElement | null)?.focus();
+  if (!matchMedia("(pointer: coarse)").matches) ($("#input") as HTMLTextAreaElement | null)?.focus();
 }
 
 export function switchChat(pid: string, id: string): void {
@@ -564,7 +566,9 @@ function wireRailDrawer(): void {
     stage.appendChild(shade);
   }
   document.querySelector(".rail")?.addEventListener("click", (e) => {
-    if (isTablet() && (e.target as Element).closest(".proj,.chat")) setTimeout(() => railDrawer(false), 60);
+    const t = e.target as Element;
+    if (t.closest("[data-exmore],[data-chatmore]")) return; // a longer list is still the drawer
+    if (isTablet() && t.closest(".proj,.chat,#newChat,#openCmd")) setTimeout(() => railDrawer(false), 60);
   });
   window.addEventListener("resize", () => { if (!isTablet()) railDrawer(false); });
 }
@@ -605,6 +609,7 @@ function wireMobile(): void {
     if (isOpen()) { closeCanvas(); return; }
     const h = $<HTMLButtonElement>("#cvHandle");
     if (h && !h.hidden) h.click();
+    else H.toast("Nothing here yet. Websites, games and pictures Nexy makes for you open in this view.");
   });
   const sync = () => {
     if (!isMobile()) return;
@@ -627,8 +632,8 @@ function wireMobile(): void {
     const root = document.documentElement, flat = !!vv && Math.abs(vv.scale - 1) < 0.01;
     const h = flat ? vv.height : innerHeight;
     root.style.setProperty("--vh", `${Math.round(h)}px`);
-    root.style.setProperty("--vtop", `${flat ? Math.max(0, Math.round(vv.offsetTop)) : 0}px`);
     const up = flat && innerHeight - vv.height > 120;
+    root.style.setProperty("--vtop", `${up ? Math.max(0, Math.round(vv.offsetTop)) : 0}px`);
     if (up !== kbd) {
       kbd = up;
       root.classList.toggle("kbd", up);
@@ -637,9 +642,12 @@ function wireMobile(): void {
     }
   };
   vh();
-  addEventListener("resize", vh);
-  vv?.addEventListener("resize", vh);
-  vv?.addEventListener("scroll", vh);
+  let settle = 0;
+  const again = () => { vh(); clearTimeout(settle); settle = window.setTimeout(vh, 350); };
+  addEventListener("resize", again);
+  vv?.addEventListener("resize", again);
+  vv?.addEventListener("scroll", again);
+  document.addEventListener("focusout", () => { clearTimeout(settle); settle = window.setTimeout(vh, 350); });
 }
 
 type Cmd = [label: string, key: string, run: () => void];
@@ -1198,6 +1206,7 @@ export function wireExamples(root: HTMLElement): void {
 }
 
 export const viewingExample = (): boolean => cur?.pid === EX;
+export const currentExample = (): ExampleOpen | null => (cur?.pid === EX ? (chats.get(EX) ?? []).find((x) => x.id === cur!.cid)?.example ?? null : null);
 
 // The chat a turn belongs to, held from the moment the turn starts. A chat not yet saved takes
 // `pick` (the owner's engine for new chats) on its first turn and keeps it; an older saved chat

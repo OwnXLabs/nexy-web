@@ -80,6 +80,7 @@ const on = local && sharedHere() ? guestOn() : "";
         <button type="button" class="pm-i" id="pmConn">Connections</button>
         <button type="button" class="pm-i" id="pmKeys">Keyboard shortcuts</button>
         <button type="button" class="pm-i" id="pmHelp">Help</button>
+        {cloud && <button type="button" class="pm-i" id="pmOut">Sign out</button>}
       </div>
       <button class="user" type="button" id="profileBtn"><div class="avatar">{guest ? "G" : "O"}</div><div><div class="n">{guest ? "Guest" : "Owner"}</div><div class="d" id="pmWsName">{cloud ? "Nexy Cloud" : guest ? on : local ? "This computer" : "Own1"}</div></div><svg class="i" style="margin-left:auto;color:var(--fg3)" viewBox="0 0 24 24"><path d="m8 14 4-4 4 4"/></svg></button>
     </div>

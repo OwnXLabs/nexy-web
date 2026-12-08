@@ -247,7 +247,7 @@ const STYLE = `
 .prp .ok{font-size:15px;margin-top:10px}.prp .ok b{font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em}
 @media (max-width:520px){
   .prp-scrim{padding:8px;align-items:flex-end}
-  .prp{padding:16px 14px 12px;max-height:calc(100vh - 16px);border-radius:18px}
+  .prp{padding:16px 14px 12px;max-height:calc(var(--vh,100dvh) - 16px);border-radius:18px}
   .prp h2{font-size:16px}
   .prp .shots figure,.prp .addshot{width:calc(33.33% - 6px)}
   .prp .btns{width:100%;flex-direction:column-reverse;margin-left:0}
@@ -331,7 +331,7 @@ export function openReporter(thread?: ReportThread | null): void {
   let kind = ["bug", "looks", "idea"].includes(saved.kind) ? saved.kind : "bug";
   // the comment is kept as a draft on this device until it is saved or sent
   text.value = saved.text;
-  text.focus();
+  if (!matchMedia("(pointer: coarse)").matches) text.focus(); // on a phone the keyboard would cover the form before it is read
   text.setSelectionRange(text.value.length, text.value.length);
   const kinds = () => scrim.querySelectorAll("[data-k]").forEach((x) => x.setAttribute("aria-pressed", String((x as HTMLElement).dataset.k === kind)));
   kinds();

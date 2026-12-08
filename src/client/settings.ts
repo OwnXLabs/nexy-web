@@ -1,5 +1,5 @@
 import { loadEngines, type Caps, type EngineList } from "./engines";
-import { boxHere, hasApp, here, inCloud, isBeta, localVoice, onOwn1, voiceApi } from "./place";
+import { boxHere, hasApp, here, inCloud, isBeta, localVoice, onOwn1, sharedImages, voiceApi } from "./place";
 import { reportDefaults, setReportDefaults, type ReportDefaults } from "./problem-report";
 
 // where this Nexy and its data are, said plainly
@@ -63,7 +63,7 @@ const pickedVoice = () => (voices.some((v) => v.id === P.voice) ? P.voice : loca
 // memory across chats and routines: the box owner's, so offered only where the server allows them,
 // and only where the engine in use keeps them
 const boxRows = (c: Caps): string => !boxHere
-  ? row("Memory and routines", not("Need your own Nexy"), "Memory across chats, and prompts that run later, are for the owner of this Nexy")
+  ? row("Memory and routines", not(inCloud ? "Not on Nexy Cloud" : "Not here"), "Remembering things between chats, and running a prompt later or on a schedule, work on a Nexy you own, such as an Own1")
   : (c.memory ? row("Memory", `<button class="btn small" type="button" data-act="mem">What Nexy remembers</button>`, "List, export or forget the conversations the agent keeps")
     : row("Memory", not("None to show"), "This engine keeps no memory Nexy can show")) +
     (c.routines ? row("Routines", `<button class="btn small" type="button" data-act="routines">Show routines</button>`, "Prompts that run on a schedule or when an email or file arrives, on this machine")
@@ -90,7 +90,7 @@ async function section(sec: string): Promise<string> {
       boxRows(caps) +
       `<div class="sbtns"><button class="btn small" type="button" data-act="testVoice">Test the voice</button></div>`;
   }
-  if (sec === "team" && !hasApp("startup")) return `<h3>Team</h3><p class="sp">A team of agents working through a plan runs on an Own1 or Nexy Cloud. On this computer, Nexy is one assistant.</p>`;
+  if (sec === "team" && !hasApp("startup")) return `<h3>Team</h3><p class="sp">${inCloud ? "Teams are not on Nexy Cloud yet." : "Teams are not available on this computer."} On an Own1, Nexy can split a plan between several AI agents that each do part of the work. Here, Nexy works as one assistant.</p>`;
   if (sec === "team") {
     const live = H.projects().filter((p) => p.taskCount && p.doneCount < p.taskCount);
     return `<h3>Team</h3><p class="sp">Own Startup staffs plans from a fixed roster. Each role runs on this machine, one task at a time; there is no per-agent budget because nothing is paid for.</p>` +
@@ -118,7 +118,7 @@ async function section(sec: string): Promise<string> {
     (onOwn1 ? row("Apps on this machine", not("Read: builds, images, beats, docs, plans"), "Nexy reads each app's own records and hands work back to the app that owns it") : "") +
     row("Manage the desktop", not("Not available"), "Nexy has no control over the desktop's windows yet") +
     (onOwn1 ? row("Install from the App Store", not("Restricted"), "Installs are switched off on this Own1, by the owner's decision") : "") +
-    row("Agents inherit these", null, "An agent never has more than Nexy");
+    row("Agents follow the same limits", null, "Any agent Nexy starts can do only what Nexy itself is allowed to do here, never more");
   if (sec === "cloud" && inCloud) return `<h3>Nexy Cloud</h3>` +
     row("Account", `<a class="btn small" href="/_auth/account">Manage account</a>`, "Passkeys, your Nexy apps and a linked wallet") +
     row("Billing & usage", `<a class="btn small" href="/_auth/usage">Billing &amp; usage</a>`, "Today's free messages, GPU credits and what each fast-lane message cost") +
@@ -130,9 +130,9 @@ async function section(sec: string): Promise<string> {
     row("Where your data lives", not(onHere), inCloud ? "Chats and files stay on this server, which OwnX runs" : "Chats, files, builds and memory stay on this machine") +
     row("Telemetry", not("Off"), inCloud ? "Nothing is sent anywhere beyond this server" : isBeta ? "Nothing is sent to OwnX Labs except a beta report you choose to send" : "Nothing is sent to OwnX Labs") +
     (isBeta ? betaReportRows() : "") +
-    row("Ultra-private chats", not("In memory only"), "Nothing written to disk, nothing reaches the agent that keeps memory; gone when you leave") +
+    row("Ultra-private chats", not("Never saved"), "Nothing is saved anywhere. An ultra-private chat exists only while it is open, and it is gone when you close it") +
     (searchHere ? row("Web search", not("Only when you ask"), // the search runs here but asks the search engines directly (privacy engineering doc, §3.5)
-      `Through this machine's own search, never through OwnX. The search engines it asks see your query and ${onOwn1 ? "this Own1's" : inCloud ? "Nexy Cloud's" : "this computer's"} IP address, and so do pages Nexy opens`)
+      `Nexy searches the web only when you ask it to. The search goes straight from ${onOwn1 ? "this Own1" : inCloud ? "Nexy Cloud" : "this computer"} to the search engines. They see your question and ${onOwn1 ? "this Own1's" : inCloud ? "Nexy Cloud's" : "this computer's"} internet address${inCloud ? ", not yours" : ""}. So do the pages Nexy opens`)
       : row("Web search", not("Not set up"), `There is no web search on ${here} yet, so nothing is searched`)) +
     `<div class="sbtns"><button class="btn small" type="button" data-act="feedback">Show my feedback</button><button class="btn small" type="button" data-act="clearfb">Clear my feedback</button>${forgets ? `<button class="btn small" type="button" data-act="forget">Forget what Nexy remembers</button>` : ""}</div>`;
   if (sec === "appearance") return `<h3>Appearance</h3><h4>Theme</h4><div class="themes">` +
@@ -458,7 +458,7 @@ async function dataRows(): Promise<DataRow[]> {
     ["Sites and apps", "built by Qiki and Own Build", "qiki/api/v1/director/runs", "runs", false],
     ["Projects", "plans in Own Startup", "startup/api/pm/projects", "projects", false],
   ];
-  return Promise.all(src.filter(([, , path]) => hasApp(path.split("/")[0])).map(async ([name, sub, path, key, sized]) => {
+  return Promise.all(src.filter(([, , path]) => hasApp(path.split("/")[0]) && !(sharedImages && path.startsWith("images/"))).map(async ([name, sub, path, key, sized]) => {
     try {
       const l = await get(path, key);
       return { name, sub, count: l.length, bytes: sized ? sum(l) : null, list: l };
@@ -473,7 +473,7 @@ let dataCache: DataRow[] = [];
 
 // chats are kept by this Nexy's own server, per owner; ultra-private ones never reach it
 async function chatRow(): Promise<DataRow> {
-  const sub = "saved by Nexy on this machine, for you only; ultra-private chats are never kept";
+  const sub = "your saved chats, seen only by you";
   try {
     const r = await fetch("/api/v1/chats");
     if (!r.ok) throw new Error(httpMsg(r.status));

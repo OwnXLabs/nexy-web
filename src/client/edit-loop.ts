@@ -410,8 +410,8 @@ export function handleEdit(text: string): { say: string } | null {
       current.kind === "table" ? "a table" : `a ${current.kind}`;
     return {
       say:
-        `“${current.title}” is ${kindWord}, and this pane does not hold its source, so I cannot edit it here. ` +
-        `Text edits work on the kinds whose page we hold: ${EDITABLE_KINDS.join(" and ")}. Nothing was changed.`,
+        `I can't change “${current.title}” from the chat: it is ${kindWord}. ` +
+        `I can change the words and colours of websites and games. Nothing was changed.`,
     };
   }
 

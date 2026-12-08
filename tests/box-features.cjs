@@ -135,7 +135,7 @@ test('box features off: nothing that leads to a refusal, a routine ask said plai
 
     const nexy = await v.settings('nexy');
     assert.doesNotMatch(nexy, /What Nexy remembers|Show routines|Agent engine|Test the voice/);
-    assert.match(nexy, /Memory and routines\s*[^]*Need your own Nexy/);
+    assert.match(nexy, /Memory and routines\s*[^]*Not (?:on Nexy Cloud|here)/);
     assert.equal(await page.locator('#ovSet [data-act="mem"], #ovSet [data-act="routines"], #ovSet [data-engine]').count(), 0);
     const security = await v.settings('security');
     assert.doesNotMatch(security, /Forget what Nexy remembers/);

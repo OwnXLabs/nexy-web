@@ -1350,3 +1350,7 @@ body.rail-closed .stage{--lw:0px}
   .welcome-toast{bottom:124px}
   html.kbd .welcome-toast{display:none}
 }
+/* a phone zooms the page into any box whose text is under 16px, and does not zoom back out */
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not(.sw),textarea:not(#input),select{font-size:16px!important}}
+/* Nexy Cloud's sign-out pill sat half hidden behind the page on a phone: there, signing out is in the account menu */
+@media (max-width:820px){#__demo_banner{display:none!important}}

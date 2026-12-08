@@ -452,8 +452,21 @@ function paint(): void {
   if (dl) {
     const src = a.source?.get() ?? a.snapshot?.().source;
     dl.style.display = (a.href || src) && a.kind !== "screen" ? "" : "none";
+    const name = a.title.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "nexy";
+    const hrefExt = () => /^data:[a-z]+\/([a-z0-9]+)/i.exec(a.href!)?.[1] ?? /\.([a-z0-9]{2,4})(?:[?#]|$)/i.exec(a.href!)?.[1] ?? (a.kind === "image" ? "png" : a.kind === "audio" ? "wav" : a.kind === "html" || a.kind === "game" ? "html" : "bin");
+    // A phone has no downloads bar: there a file is handed to the phone's own share sheet (Save to Files, AirDrop,
+    // and so on). The sheet opens only straight from the tap, so a file that lives at an address is fetched ahead.
+    const touch = matchMedia("(pointer: coarse)").matches && typeof navigator.share === "function";
+    let ahead: File | null = null;
+    if (touch && !src?.trim() && a.href && !a.href.startsWith("data:"))
+      fetch(a.href).then(async (r) => { if (r.ok) { const b = await r.blob(); ahead = new File([b], `${name}.${hrefExt()}`, { type: b.type || "application/octet-stream" }); } })
+        .catch((e: Error) => console.warn("[nexy] the file was not fetched ahead for sharing", e));
+    const share = (f: File): boolean => {
+      if (!touch || !navigator.canShare?.({ files: [f] })) return false;
+      navigator.share({ files: [f], title: a.title }).catch((e: Error) => { if (e.name !== "AbortError") console.warn("[nexy] the share sheet did not open", e); });
+      return true;
+    };
     dl.onclick = () => {
-      const name = a.title.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "nexy";
       const save = (href: string, file: string) => {
         const link = document.createElement("a");
         link.href = href;
@@ -464,16 +477,17 @@ function paint(): void {
       };
       if (src?.trim()) {
         const ext = /<html|<!doctype/i.test(src) ? "html" : a.kind === "doc" ? "md" : a.kind === "table" ? "csv" : "txt";
-        const url = URL.createObjectURL(new Blob([src], { type: ext === "html" ? "text/html" : "text/plain" }));
-        save(url, name.toLowerCase().endsWith(`.${ext}`) ? name : `${name}.${ext}`);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        const file = name.toLowerCase().endsWith(`.${ext}`) ? name : `${name}.${ext}`;
+        const blob = new Blob([src], { type: ext === "html" ? "text/html" : "text/plain" });
+        if (share(new File([blob], file, { type: blob.type }))) return;
+        const url = URL.createObjectURL(blob);
+        save(url, file);
+        setTimeout(() => URL.revokeObjectURL(url), 60_000); // a phone asks before it saves: the address has to outlive the question
         return;
       }
       if (!a.href) return;
-      const fromUrl = /\.([a-z0-9]{2,4})(?:[?#]|$)/i.exec(a.href)?.[1];
-      const fromData = /^data:[a-z]+\/([a-z0-9]+)/i.exec(a.href)?.[1];
-      const ext = fromData ?? fromUrl ?? (a.kind === "image" ? "png" : a.kind === "audio" ? "wav" : "bin");
-      save(a.href, `${name}.${ext}`);
+      if (ahead && share(ahead)) return;
+      save(a.href, `${name}.${hrefExt()}`);
     };
   }
 

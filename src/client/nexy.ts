@@ -1,7 +1,7 @@
 import { chatScope, visibleChat, bindChat, inChat } from "./chat-scope";
 import { playSwarm } from "./swarm-view";
 import { shape, typeLabel, plainName, type Project, type FileRow, type Event, type UpstreamProject } from "./state";
-import { initCanvas, show as showArtifact, generating, setFirstWork, current as currentArtifact, outputsForChat, forgetPrivateOutputs, isOpen, reopen } from "./canvas";
+import { initCanvas, show as showArtifact, generating, setFirstWork, current as currentArtifact, outputsForChat, forgetPrivateOutputs, isOpen, reopen, closeCanvas } from "./canvas";
 import { planArtifact, planBrief, buildable } from "./plan-view";
 import { artifactFor, type FeedLike } from "./artifacts";
 import { connectionsArtifact } from "./connections";
@@ -30,7 +30,7 @@ import { matchSocial, playSocial } from "./social";
 import { buildsHere, hasApp, hasStudio, here, inCloud, isBeta, notHereYet, siteHost, imagesOff, imagesOn, onGuestCode, sharedImages, sharedOn, TEXT_ONLY } from "./place";
 import { renderGate } from "./build-gate";
 import { caps, gameBrief, buildKind, taskOf, verdictFor, gateCard, warnsFor, WARN_NOTE, THIN } from "./capability";
-import { initShell, chatRows, wireChatRows, chatDrop, noteUserMessage, projectChanged, onReply, newChat, saveChat, flushChat, restoreChats, refreshChats, exampleRows, wireExamples, viewingExample, nameChat, chatThread, chatHistory, chatProject, setChatProject, chatReady, chatDeleted, currentChatId, engineSlot, chatLastBuild, setChatLastBuild, type ExampleOpen } from "./shell";
+import { initShell, chatRows, wireChatRows, chatDrop, noteUserMessage, projectChanged, onReply, newChat, saveChat, flushChat, restoreChats, refreshChats, exampleRows, wireExamples, viewingExample, currentExample, nameChat, chatThread, chatHistory, chatProject, setChatProject, chatReady, chatDeleted, currentChatId, engineSlot, chatLastBuild, setChatLastBuild, type ExampleOpen } from "./shell";
 import { answeredOn, engineItems, initEngineChat, labelReply, renderEngineChip } from "./engine-chat";
 import { loadEngines, pickedEngine } from "./engines";
 import { IC, DOTS, openCtx, confirmDel, inlineRename } from "./menus";
@@ -1337,7 +1337,7 @@ const offeredIn = new Set<string>();
 
 function suggestProject(text: string, kind: string): void {
   const id = currentChatId();
-  if (!id || isPrivate() || chatProject()) return;
+  if (!id || isPrivate() || chatProject() || !hasApp("startup")) return; // no projects here: nothing to offer
   if (kind === "make" || kind === "generate" || kind === "chart") madeIn.set(id, (madeIn.get(id) ?? 0) + 1);
   const made = madeIn.get(id) ?? 0;
   if (offeredIn.has(id) || !offersProject(made, text)) return;
@@ -1358,6 +1358,7 @@ async function promoteChat(): Promise<void> {
   if (isPrivate()) { toast("An ultra-private chat keeps nothing, so it cannot become a project"); return; }
   if (S.busy) { toast("Nexy is still working; make it a project when it is done"); return; }
   if (chatProject()) { toast("This chat is already part of a project"); return; }
+  if (!hasApp("startup")) { toast(`Projects are not on ${here} yet`); return; }
   const asks = chatHistory().filter((t) => t.role === "user").map((t) => t.content.trim()).filter(Boolean);
   if (!asks.length) { toast("Ask Nexy for something first, then make it a project"); return; }
   // what the person asked for, first and latest, is the project's goal
@@ -1966,8 +1967,9 @@ function typeOut(el: HTMLElement, text: string): Promise<void> {
     const tick = () => {
       i += step;
       if (i >= text.length) { el.innerHTML = bubbleText(text); done(); return; }
+      const atEnd = !th || nearEnd(th);
       el.innerHTML = withCursor(bubbleText(text.slice(0, i)));
-      if (th) th.scrollTop = th.scrollHeight;
+      if (th && atEnd) th.scrollTop = th.scrollHeight;
       setTimeout(tick, 9);
     };
     tick();
@@ -2164,9 +2166,11 @@ async function playChat(text: string, priv = false): Promise<void> {
       streamed = true;
       unqueue?.();
       kept = shown;
+      // the page follows the new words only while the reader is at the end: scrolled up to read, it stays put
+      const th = $("#thread"), atEnd = !th || nearEnd(th);
       bub.innerHTML = withCursor(bubbleText(shown));
       if (Date.now() - savedAt > PARTIAL_SAVE_MS) { savedAt = Date.now(); saveChat(); }
-      const th = $("#thread"); if (th) th.scrollTop = th.scrollHeight;
+      if (th && atEnd) th.scrollTop = th.scrollHeight;
     }, (gone) => {
       status(holder, gone ? away() : "The connection dropped. Reconnecting, and the reply keeps going meanwhile.");
       stopClock(holder);
@@ -2319,6 +2323,8 @@ function rephrased(prev: string, next: string, at?: number): boolean {
   return inter / (a.size + b.size - inter) >= 0.5;
 }
 
+const nearEnd = (th: HTMLElement) => th.scrollHeight - th.scrollTop - th.clientHeight < 90;
+
 function feedback(signal: "up" | "down" | "frustration" | "runError" | "rephrase", extra: { prompt: string; reply?: string; note?: string; error?: string; artifact?: string }): void {
   if (isPrivate() || EVAL || !extra.prompt) return;
   fetch("/api/v1/feedback", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ signal, ...extra }) })
@@ -2347,20 +2353,23 @@ function rateBar(msg: HTMLElement, prompt: string): void {
     n.innerHTML = html;
     return n;
   };
+  // one choice shows; pressing the other changes it, and each press is kept at once (a thumbs-down counts without a note)
+  let picked = "";
   acts.onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-r]");
-    if (!b || b.disabled) return;
-    acts.querySelectorAll<HTMLButtonElement>("[data-r]").forEach((x) => { x.disabled = true; x.style.opacity = x === b ? "1" : ".35"; });
-    b.style.color = "#fff";
-    if (b.dataset.r === "up") { feedback("up", { prompt, reply: reply() }); note(`<span class="faint">Thanks. Noted on this machine only.</span>`); }
-    if (b.dataset.r === "down") {
+    if (!b || b.dataset.r === picked) return;
+    picked = b.dataset.r!;
+    acts.querySelectorAll<HTMLButtonElement>("[data-r]").forEach((x) => { x.style.opacity = x === b ? "1" : ".35"; x.style.color = x === b ? "#fff" : ""; x.setAttribute("aria-pressed", String(x === b)); });
+    if (picked === "up") { feedback("up", { prompt, reply: reply() }); note(`<span class="faint">Thanks. Press the other thumb if you change your mind.</span>`); }
+    if (picked === "down") {
+      feedback("down", { prompt, reply: reply() });
       const bar = note(`<input class="rate-note" placeholder="What was wrong? (optional)" style="flex:1;min-width:180px;font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#333);background:transparent;color:inherit">` +
         `<button class="btn small" data-send>Send</button>`);
       const inp = bar.querySelector<HTMLInputElement>(".rate-note")!;
-      const go = () => { feedback("down", { prompt, reply: reply(), note: inp.value.trim() || undefined }); note(`<span class="faint">Thanks. Kept on this machine to improve answers; it never leaves it.</span>`); };
+      const go = () => { const said = inp.value.trim(); if (said) feedback("down", { prompt, reply: reply(), note: said }); note(`<span class="faint">Thanks. Press the other thumb if you change your mind.</span>`); };
       bar.querySelector<HTMLButtonElement>("[data-send]")!.onclick = go;
       inp.onkeydown = (k) => { if (k.key === "Enter") go(); };
-      inp.focus();
+      if (!matchMedia("(pointer: coarse)").matches) inp.focus();
     }
   };
 }
@@ -2527,9 +2536,23 @@ function openPage(): { title: string; text: string } | undefined {
 }
 
 // typing in an example starts the visitor's own chat; a routine the example set carries over
-function leaveExample(): void {
+// Typing while reading an example starts the visitor's own chat. It starts with a copy of what the example
+// had open, so "change the headline" has a page to change (an example itself is never altered).
+async function leaveExample(): Promise<void> {
   noteExampleRoutine($("#thread .msg.me .bub")?.textContent ?? "");
+  const ex = currentExample();
   newChat();
+  if (!ex) return;
+  if ((ex.kind === "html" || ex.kind === "game") && ex.href) {
+    try {
+      const r = await fetch(ex.href, { signal: timeoutSignal(8000) });
+      if (!r.ok) throw new Error(httpMsg(r.status));
+      const made = { title: ex.title, html: await r.text() };
+      captureWork().showArtifact(ex.kind === "game" ? gameArtifact(made) : htmlArtifact({ ...made, url: siteHost }));
+      return;
+    } catch (e) { console.warn("[nexy] the example's page was not copied", e); }
+  }
+  await showExample(ex);
 }
 
 async function send(text: string, shown?: HTMLElement): Promise<void> {
@@ -2545,7 +2568,7 @@ async function send(text: string, shown?: HTMLElement): Promise<void> {
     catch (e) { toast(`This chat could not be opened: ${errText(e)}`); }
     return;
   }
-  if (viewingExample()) leaveExample();
+  if (viewingExample()) await leaveExample();
   const localTurn = turnState();
   const { push, pushBlock, showArtifact, P, saveChat, nameChat, noteUserMessage, onReply, typingOff,
     attachSample, playMemory, playSocial, playConnect, instant, autopilot, addRole, playMake,
@@ -2580,7 +2603,7 @@ async function send(text: string, shown?: HTMLElement): Promise<void> {
   const inp = $<HTMLTextAreaElement>("#input");
   if (inp) { inp.value = ""; inp.style.height = "auto"; }
   // typing while reading an example starts the visitor's own chat
-  if (viewingExample()) leaveExample();
+  if (viewingExample()) await leaveExample();
   if (localTurn.lastTurn.prompt && FRUSTRATED.test(text))
     feedback("frustration", { prompt: localTurn.lastTurn.prompt, reply: (localTurn.lastTurn.el?.querySelector(".bub")?.textContent ?? "").slice(0, 2000), note: text });
   else if (localTurn.lastTurn.prompt && rephrased(localTurn.lastTurn.prompt, text, localTurn.lastTurn.at))
@@ -2869,6 +2892,23 @@ function wireProfile(): void {
   const b = $("#profileBtn"), m = $("#pmenu");
   if (!b || !m) return;
   $("#pmHelp")?.addEventListener("click", () => { m.classList.remove("open"); void send("What can you do?"); });
+  // Nexy Cloud: signing out lives in the account menu (the small pill behind the page could not be reached on a phone).
+  // A guest has nothing to sign out of, so there it is the way to sign in.
+  const out = $<HTMLButtonElement>("#pmOut");
+  if (out) {
+    let guest = false;
+    fetch("/_auth/status", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((st: { guest?: boolean } | null) => {
+      guest = !!st?.guest;
+      if (guest) out.textContent = "Sign in";
+    }).catch((e: Error) => console.warn("[nexy] sign-in state not read", e));
+    out.addEventListener("click", async () => {
+      m.classList.remove("open");
+      if (guest) { location.href = "/_auth/login?signin=1"; return; }
+      out.disabled = true;
+      try { await fetch("/_auth/logout", { method: "POST" }); } catch (e) { console.warn("[nexy] sign-out request failed", e); }
+      location.href = "/_auth/login";
+    });
+  }
   const ws = $("#pmWs");
   if (ws) {
     // the one workspace on this machine, named, not a button: there is nothing to switch to yet
@@ -2953,6 +2993,7 @@ async function boot(): Promise<void> {
       : kind === "image" ? "Make a new version of this image with "
       : kind === "diagram" ? "Change the diagram so "
       : "Change it so ";
+    if (!inp.offsetParent || inp.getBoundingClientRect().width < 10 || matchMedia("(max-width: 820px)").matches) closeCanvas(); // on a phone the result covers the chat: back to it, where the box is
     inp.focus();
     inp.setSelectionRange(inp.value.length, inp.value.length);
     inp.dispatchEvent(new Event("input"));
