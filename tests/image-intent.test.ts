@@ -27,6 +27,13 @@ test("a prompt written the way people write them for pictures is an image; a sen
     assert.notEqual(classify(t).kind, "generate", t);
 });
 
+test("'make it …' changes what is there: not a picture and not music, whatever words follow", () => {
+  for (const t of ["Make it more colourful, with a striped pattern behind the headline", "make it bigger", "make this look like a photo of a beach", "Make that loop back to the top"])
+    assert.notEqual(classify(t).kind, "generate", t);
+  assert.equal(classify("make a drum pattern at 90 bpm").kind, "generate");
+  assert.equal(classify("make a beat").kind, "generate");
+});
+
 test("'make an image' with nothing to show asks what it should show", () => {
   for (const t of ["Make an image", "make a picture", "Create an image.", "generate an image for me"]) assert.equal(classify(t).kind, "imageWhat", t);
   assert.match(IMAGE_WHAT, /What should the image show\?/);

@@ -200,7 +200,8 @@ export function classify(text: string): Intent {
 
   if (IMAGE_OF.test(s) && !QUESTION.test(s)) return { kind: "generate", medium: "image", prompt: stripLead(s) };
   const gen = /^(?:please\s+)?(?:can you\s+)?(?:generate|draw|paint|make|create)\s+(?:me\s+)?(?:an?\s+)?(.+)$/i.exec(s);
-  if (gen && !/\b(app|application|tool|program|workspace|editor|game|site|website)\b/i.test(gen[1])) {
+  // "make it more colourful", "make this bigger": a change to what is there, never a new picture or a beat
+  if (gen && !/^(?:it|this|that|them|these|those)\b/i.test(gen[1]) && !/\b(app|application|tool|program|workspace|editor|game|site|website)\b/i.test(gen[1])) {
     const rest = gen[1];
     if (IMAGE_ALONE.test(rest)) return { kind: "imageWhat" };
     // "draw a cat", "paint the sea at night": a picture, unless it is a diagram or chart
@@ -209,7 +210,8 @@ export function classify(text: string): Intent {
     if (/\b(image|picture|photo|illustration|logo|artwork|drawing)\b/i.test(rest)) {
       return { kind: "generate", medium: "image", prompt: stripLead(rest) };
     }
-    if (/\b(beat|track|song|music|tune|melody|loop|pattern|rhythm|groove)\b/i.test(rest)) {
+    // "pattern" and "loop" are music only when they say so ("a drum pattern"): a page has patterns too
+    if (/\b(beat|track|song|music|tune|melody|rhythm|groove)\b|\b(?:drum|bass|synth|percussion|hi-?hat)\s+(?:loop|pattern)\b/i.test(rest)) {
       return { kind: "generate", medium: "audio", prompt: stripLead(rest) };
     }
     if (/\b(video|clip|animation|film)\b/i.test(rest)) {
