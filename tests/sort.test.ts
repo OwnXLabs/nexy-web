@@ -35,3 +35,12 @@ test("the model's decision replaces the rules': its picture words, the rules' br
   const made = classify("build me a website for my bakery");
   assert.equal(applySort(made, { kind: "build" }, "build me a website for my bakery"), made);
 });
+
+test("after a picture the model is told what it showed, so a follow-up becomes the whole new picture", async () => {
+  const { AFTER, SORT } = await import("../src/lib/sort.ts");
+  const told = AFTER('A smiling woman in a party hat "behind" a cake\nwith candles.');
+  assert.match(told, /It showed: "A smiling woman in a party hat  behind  a cake with candles\."/, "the last picture, with nothing that could end the quote");
+  assert.match(told, /the whole new picture/);
+  assert.ok(!SORT.includes("has just made a picture"), "said only when there was one");
+});
+
