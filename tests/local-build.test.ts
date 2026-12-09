@@ -59,3 +59,12 @@ test("what a page would load from outside itself is listed; pictures held in the
   assert.deepEqual(outsideLoads("<h1>Our Pizza</h1><svg></svg>"), []);
 });
 
+test("a built page may ask the listed price feeds and nothing else; the builder is told which", async () => {
+  const { LIVE_DATA } = await import("../src/lib/local-build.ts");
+  const csp = /content="([^"]+)"/.exec(offline("<html><head></head><body><h1>BTC</h1></body></html>"))![1];
+  assert.match(csp, /default-src 'none'/);
+  assert.equal(/connect-src ([^;]+)/.exec(csp)![1], LIVE_DATA.join(" "));
+  for (const u of LIVE_DATA) assert.match(u, /^https:\/\/[a-z0-9.-]+$/, "a whole https host, no wildcard");
+  assert.match(promptFor("a btc chart"), /api\.binance\.com\/api\/v3\/klines/);
+});
+

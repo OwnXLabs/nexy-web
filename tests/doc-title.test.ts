@@ -25,3 +25,9 @@ test("a document title is cut on a word and drops the request's own words", () =
     assert.ok(got.length <= (max ?? 28), `${got} fits`);
   }
 });
+
+test("an apostrophe does not split a word", () => {
+  assert.equal(slugOf("Give me today's news brief"), "todays-news-brief");
+  assert.equal(slugOf("I Can’t Believe It’s Not Frozen menu"), "i-cant-believe-its-not");
+});
+

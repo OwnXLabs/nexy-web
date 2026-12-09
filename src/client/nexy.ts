@@ -821,7 +821,7 @@ const ATTACH_MAX_BYTES = 40 * 1024 * 1024;
 
 type Attachment = { id: string; filename: string; eph: boolean; conv?: string; local?: string };
 // imageNext: the last turn made an image or asked what one should show, so a short description is the next one
-interface TurnState { attached: Attachment[]; lastBuild: LastBuild | null; lastTurn: { prompt: string; el: HTMLElement | null; at?: number }; imageNext?: boolean }
+interface TurnState { attached: Attachment[]; lastBuild: LastBuild | null; lastTurn: { prompt: string; el: HTMLElement | null; at?: number }; imageNext?: boolean; lastImage?: string }
 const turns = new Map<string, TurnState>();
 function turnState(): TurnState {
   const id = chatScope(); let state = turns.get(id);
@@ -1115,7 +1115,7 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
         noteBuild({ brief, deliverable: "web_app", id: buildId, outcome: "done" });
         gen.replaceWith(output);
         // a page that wants live data from another site: said as what it means, since no change to the page fixes it
-        const live = /outside the page/.test(reason) ? " Pages built here cannot load live data from other sites yet, so that part stays empty." : "";
+        const live = /outside the page/.test(reason) ? " Pages built here can load live data only from a few public price feeds (Binance, Coinbase, CoinGecko), so that part stays empty." : "";
         push("ai", `Here it is, ${ON_RIGHT}, but it may not work fully: ${esc(reason.split(/[:;](?!\/\/)/)[0])}.${live} Ask me to change something, or press Try again for a new version (that uses your plan).`);
         window.dispatchEvent(new CustomEvent("nexy:files-changed"));
         saveChat();
@@ -1755,7 +1755,7 @@ async function playSharedImage(prompt: string): Promise<void> {
     if (q) bub.innerHTML = `${esc(On)} returned an image, but it is ${q}. It is ${ON_RIGHT} as it came back; ask again to try once more.`;
     else { push("ai", `Done. It is ${ON_RIGHT}, made on ${esc(imagesOn)}. Want variations, or a crop for social?`); noteMs("image", Date.now() - paintStart); }
     gen.replaceWith(imageArtifact({ id: `gen:image:${Date.now()}`, title: `${shortTitle(prompt, "Image")}.png`, src, meta: `${imagesOn} · 512×512` }));
-    if (!q) turnState().imageNext = true;
+    if (!q) { turnState().imageNext = true; turnState().lastImage = prompt; }
   } catch (e) {
     if ((e as Error)?.name === "AbortError") e = new Error(`${On} was still working after ${clock(SHARED_IMAGE_WAIT)}`);
     gen.fail(`${On} stopped: ${errText(e)}`);
@@ -1801,7 +1801,7 @@ async function playGenerate(medium: "image" | "audio", prompt: string): Promise<
       }
       if (q) holder.querySelector(".bub")!.innerHTML = `${esc(who)} returned an image, but it is ${q}, twice. It is ${ON_RIGHT} as it came back; this is a fault in the image engine on this machine, not your prompt.`;
       else push("ai", `Done. It is ${ON_RIGHT}, made by ${esc(who)} on this machine. Want variations, or a crop for social?`);
-      if (!q) { noteMs("image", Date.now() - paintStart); turnState().imageNext = true; }
+      if (!q) { noteMs("image", Date.now() - paintStart); turnState().imageNext = true; turnState().lastImage = prompt; }
       gen.replaceWith(imageArtifact({
         id: `gen:image:${Date.now()}`,
         title: `${shortTitle(prompt, "Image")}.png`,
@@ -2581,9 +2581,9 @@ async function leaveExample(): Promise<void> {
 }
 
 // what the model says this message asks for; null when it cannot say in time
-async function sortedByModel(text: string): Promise<Sorted | null> {
+async function sortedByModel(text: string, last?: string): Promise<Sorted | null> {
   try {
-    const r = await fetch("/api/v1/sort", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }), signal: timeoutSignal(20_000) });
+    const r = await fetch("/api/v1/sort", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, ...(last ? { last } : {}) }), signal: timeoutSignal(20_000) });
     if (!r.ok) return null;
     const j = await r.json();
     return j?.kind === "build" || j?.kind === "chat" || (j?.kind === "image" && typeof j.prompt === "string" && j.prompt) ? j as Sorted : null;
@@ -2696,8 +2696,11 @@ async function send(text: string, shown?: HTMLElement): Promise<void> {
     let intent: Intent = again ?? (follows ? { kind: "generate" as const, medium: "image" as const, prompt: text.trim() } : classify(text));
     // a picture, a build or a chat: the model's say where a wrong start would cost something (src/lib/sort.ts);
     // with no answer from it, what the rules said stands
-    if (!again && !follows && !nowPrivate && !EVAL && asksSort(intent, text)) {
-      const s = await sortedByModel(text);
+    // right after a picture the model is told what that picture was, so "no, with candles" or "make her older"
+    // becomes the whole new picture and not three words for the image model (a tester's follow-ups, 9 Dec 2026)
+    const after = imageNext ? localTurn.lastImage : undefined;
+    if (!again && !nowPrivate && !EVAL && (after ? !text.includes("\n") && text.length <= 400 : !follows && asksSort(intent, text))) {
+      const s = await sortedByModel(text, after);
       if (s) intent = applySort(intent, s, text);
     }
     // what this computer's model can't do is held back before it runs (src/client/capability.ts)
