@@ -88,6 +88,7 @@ check "pictures on Nexy Cloud: asked once of the model network with the gate's t
 check "building on Nexy Cloud: in the asking account's own engine with the gate's ticket, one at a time each, shown; off, the page says so and tells the gate" node --test --test-timeout=180000 tests/cloud-build.cjs
 check "what people type (128 messages: common, testers' own, typos, other languages) sorted as a picture, a build or a chat; the ones that go wrong are the known list" ts tests/user-asks.test.ts
 check "a thumb taken back is kept as its own record" ts tests/feedback-cleared.test.ts
+check "the model's say on what a message asks for: which messages are put to it, how its reply is read, how it replaces the rules" ts tests/sort.test.ts
 check "image asks: a verb or \"an image of\" always, \"make an image\" asks what to show, a bare description only right after an image; held-out examples" ts tests/image-intent.test.ts
 check "held-back jobs on a guest code: page edits and research charts through NEXY_HEAVY_LLM_URL, else NEXY_LLM_URL" ts tests/heavy-door.test.ts
 check "routine approval: pending routines wait for Confirm or Discard, clean context vouched for" node --test --test-timeout=180000 tests/routine-approval.cjs

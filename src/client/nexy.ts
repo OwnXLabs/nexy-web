@@ -17,7 +17,7 @@ import { offersProject } from "./promote";
 import { fromReply, htmlArtifact, gameArtifact, markdownArtifact } from "./content-view";
 import { slidesFrom, monthIn, subjectIn, type DocSource } from "./deck";
 import { planBlock, markStarted, agentsBlock, consentBlock, resumeBlock, summaryBlock, autopilotBlock } from "./blocks";
-import { classify, splitTasks, asksToChangePage, retryOf, fixNote, meansOwner, describesImage, IMAGE_WHAT } from "./intent";
+import { classify, splitTasks, asksToChangePage, retryOf, fixNote, meansOwner, describesImage, IMAGE_WHAT, asksSort, applySort, type Intent, type Sorted } from "./intent";
 import { ERROR_MAX, plainError, type LastBuild } from "../lib/chat-output";
 import { connectIntent, playConnect } from "./perm";
 import { handleEdit, editablePage, applyRevision } from "./edit-loop";
@@ -2578,6 +2578,16 @@ async function leaveExample(): Promise<void> {
   await showExample(ex);
 }
 
+// what the model says this message asks for; null when it cannot say in time
+async function sortedByModel(text: string): Promise<Sorted | null> {
+  try {
+    const r = await fetch("/api/v1/sort", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }), signal: timeoutSignal(20_000) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j?.kind === "build" || j?.kind === "chat" || (j?.kind === "image" && typeof j.prompt === "string" && j.prompt) ? j as Sorted : null;
+  } catch { return null; }
+}
+
 async function send(text: string, shown?: HTMLElement): Promise<void> {
   text = text.trim();
   // two jobs in one message: the first starts, the second queues behind it
@@ -2680,7 +2690,14 @@ async function send(text: string, shown?: HTMLElement): Promise<void> {
     // right after an image, or after "what should it show?": a short description is the next image
     const imageNext = !!localTurn.imageNext && hasApp("images");
     localTurn.imageNext = false;
-    const intent = retryOf(text, lastOfChat()) ?? (imageNext && describesImage(text) ? { kind: "generate" as const, medium: "image" as const, prompt: text.trim() } : classify(text));
+    const again = retryOf(text, lastOfChat()), follows = imageNext && describesImage(text);
+    let intent: Intent = again ?? (follows ? { kind: "generate" as const, medium: "image" as const, prompt: text.trim() } : classify(text));
+    // a picture, a build or a chat: the model's say where a wrong start would cost something (src/lib/sort.ts);
+    // with no answer from it, what the rules said stands
+    if (!again && !follows && !nowPrivate && !EVAL && asksSort(intent, text)) {
+      const s = await sortedByModel(text);
+      if (s) intent = applySort(intent, s, text);
+    }
     // what this computer's model can't do is held back before it runs (src/client/capability.ts)
     if (caps && !conn) {
       const revises = !!(pickedFor(editablePage()?.id) && pageInReach()) || revisesOpenPage(text, intent.kind);

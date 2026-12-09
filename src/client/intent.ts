@@ -327,3 +327,25 @@ export function meansOwner(target: string, ownerName = ""): boolean {
   const full = ownerName.trim().toLowerCase().replace(/\s+/g, " ");
   return !!full && (t === full || t === full.split(" ")[0]);
 }
+
+// ---- the model's say on what a message asks for (api/v1/sort)
+
+export type Sorted = { kind: "image"; prompt: string } | { kind: "build" } | { kind: "chat" };
+
+// Which messages the model is asked about before anything starts. Every one the rules read as a picture or a
+// build (a wrong start there costs a picture or a paid build), and a short message that is not a question: the
+// asks the rules miss are of that shape in any language ("generate elephant flying", "Bana bir kedi resmi yap").
+// A question or a long message goes straight to the chat, with no wait.
+export function asksSort(i: Intent, text: string): boolean {
+  if (i.kind === "imageWhat" || (i.kind === "generate" && i.medium === "image") || (i.kind === "make" && i.deliverable === "web_app") || i.kind === "build") return true;
+  const t = text.trim();
+  return i.kind === "chat" && !t.includes("\n") && !/[?？]\s*$/.test(t) && t.split(/\s+/).length <= 15 && t.length >= 6;
+}
+
+// the model's decision put in place of the rules'; a build keeps the brief the rules cut, where they cut one
+export function applySort(i: Intent, s: Sorted, text: string): Intent {
+  if (s.kind === "image") return { kind: "generate", medium: "image", prompt: s.prompt };
+  if (s.kind === "build") return i.kind === "make" || i.kind === "build" ? i : { kind: "make", brief: text.trim(), deliverable: "web_app" };
+  return { kind: "chat" };
+}
+
