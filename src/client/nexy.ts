@@ -2583,7 +2583,7 @@ async function leaveExample(): Promise<void> {
 // what the model says this message asks for; null when it cannot say in time
 async function sortedByModel(text: string, last?: string): Promise<Sorted | null> {
   try {
-    const r = await fetch("/api/v1/sort", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, ...(last ? { last } : {}) }), signal: timeoutSignal(20_000) });
+    const r = await fetch("/api/v1/sort", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, ...(last ? { last } : {}) }), signal: timeoutSignal(30_000) });
     if (!r.ok) return null;
     const j = await r.json();
     return j?.kind === "build" || j?.kind === "chat" || (j?.kind === "image" && typeof j.prompt === "string" && j.prompt) ? j as Sorted : null;

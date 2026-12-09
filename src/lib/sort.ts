@@ -36,10 +36,14 @@ export const AFTER = (last: string) =>
   'If the message asks to change, correct, redo or vary that picture, or describes what they wanted instead, it is "image", and "prompt" describes the whole new picture with the change made, not only the change. ' +
   'If it asks for a different, new picture, describe that one alone and carry nothing over. If they have moved on to something else, sort it as usual.';
 
+// Room for a model that thinks anyway: a shared computer whose server ignores the request's thinking fields
+// spent all of a 160-token limit thinking and wrote no decision (NEXY-WIN, 9 Dec 2026), and the person's raw
+// sentence went to the image model. With thinking left on, qwen3:8b decides within about 190 tokens; "/no_think"
+// is qwen3's own switch and is kept for the servers that read it (it changed nothing on this one).
 export async function sortAsk(text: string, ticket?: string | null, last?: string): Promise<Sorted | null> {
   const res = await quietChat(LLM, {
-    model: MODEL, max_tokens: 160, temperature: 0,
-    messages: [{ role: "system", content: last ? `${SORT}\n${AFTER(last)}` : SORT }, { role: "user", content: text.slice(0, 1500) }],
+    model: MODEL, max_tokens: 400, temperature: 0,
+    messages: [{ role: "system", content: last ? `${SORT}\n${AFTER(last)}` : SORT }, { role: "user", content: `${text.slice(0, 1500)}\n\n/no_think` }],
   }, AbortSignal.timeout(25_000), ticket);
   if (!res.ok) return null;
   return readSort(answerOf(await res.json()));

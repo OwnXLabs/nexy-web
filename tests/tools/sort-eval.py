@@ -6,7 +6,7 @@ import json, sys, time, urllib.request, re, concurrent.futures as cf
 import os; ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); model = sys.argv[1]; import subprocess; P = subprocess.run(["node", "--input-type=module", "-e", "import {SORT} from \"./src/lib/sort.ts\"; process.stdout.write(SORT)"], capture_output=True, text=True, cwd=ROOT).stdout
 cat = json.load(open(os.path.join(ROOT, "tests", "scenarios", sys.argv[2] if len(sys.argv) > 2 else "user-asks.json")))
 def ask(t):
-    body = {"model": model, "max_tokens": 120, "temperature": 0, "reasoning_effort": "none", "messages": [{"role": "system", "content": P}, {"role": "user", "content": t}]}
+    body = {"model": model, "max_tokens": 400, "temperature": 0, "reasoning_effort": "none", "messages": [{"role": "system", "content": P}, {"role": "user", "content": t + "\n\n/no_think"}]}
     r = urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:11434/v1/chat/completions", json.dumps(body).encode(), {"content-type": "application/json"}), timeout=300)
     out = json.load(r)["choices"][0]["message"]["content"]
     out = re.sub(r"<think>[\s\S]*?</think>", "", out)
