@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { clientModule } from "./client-module.ts";
 import { readSort } from "../src/lib/sort.ts";
 
-const { classify, asksSort, applySort } = await clientModule("src/client/intent.ts");
+const { classify, asksSort, applySort, handOff } = await clientModule("src/client/intent.ts");
 const cat = JSON.parse(readFileSync(new URL("./scenarios/user-asks.json", import.meta.url), "utf8"));
 
 test("the model's reply is read as a decision, or as none", () => {
@@ -16,13 +16,20 @@ test("the model's reply is read as a decision, or as none", () => {
   for (const bad of ["", "image", '{"kind":"image"}', '{"kind":"image","prompt":"cat"}', '{"kind":"video"}', "{not json}"]) assert.equal(readSort(bad), null, bad);
 });
 
-test("every picture and build in the catalogue is put to the model; a question or a long message is not", () => {
-  const missed = [...cat.image, ...cat.build].filter((t: string) => !asksSort(classify(t), t));
-  assert.deepEqual(missed, []);
-  for (const t of ["What is the weather in Manila this week?", "Who won the last F1 race?", "hey", "is my chat private?", "line one\nline two"])
-    assert.equal(asksSort(classify(t), t), false, t);
-  const asked = (cat.chat as string[]).filter((t) => asksSort(classify(t), t)).length;
-  console.log(`chat messages in the catalogue that wait for the model's say first: ${asked} of ${cat.chat.length}`);
+test("the model is asked first only about what the rules read as a picture or a build; a chat message is not held up", () => {
+  for (const t of [...cat.image, ...cat.build, ...cat.chat] as string[]) {
+    const i = classify(t), made = (i.kind === "generate" && i.medium === "image") || i.kind === "imageWhat" || (i.kind === "make" && i.deliverable === "web_app") || i.kind === "build";
+    assert.equal(asksSort(i, t), made, t);
+  }
+  for (const t of ["Write a 4-line poem about a lighthouse", "tell me a joke", "hey", "generate elephant flying"]) assert.equal(asksSort(classify(t), t), false, t);
+});
+
+test("a hand-off is one bracketed word as the whole reply, and nothing else is", () => {
+  assert.equal(handOff("[[picture]]"), "picture");
+  assert.equal(handOff("  [[ Picture ]]\n"), "picture");
+  assert.equal(handOff("[[image]]"), "picture");
+  assert.equal(handOff("[[build]]"), "build");
+  for (const t of ["", "Sure! [[picture]]", "[[picture]] of a cat", "I can make pictures: say [[picture]].", "[[video]]", "[picture]"]) assert.equal(handOff(t), null, t);
 });
 
 test("the model's decision replaces the rules': its picture words, the rules' brief for a build, or the chat", () => {

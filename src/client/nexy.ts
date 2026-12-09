@@ -17,7 +17,7 @@ import { offersProject } from "./promote";
 import { fromReply, htmlArtifact, gameArtifact, markdownArtifact } from "./content-view";
 import { slidesFrom, monthIn, subjectIn, type DocSource } from "./deck";
 import { planBlock, markStarted, agentsBlock, consentBlock, resumeBlock, summaryBlock, autopilotBlock } from "./blocks";
-import { classify, splitTasks, asksToChangePage, retryOf, fixNote, meansOwner, describesImage, IMAGE_WHAT, asksSort, applySort, type Intent, type Sorted } from "./intent";
+import { classify, splitTasks, asksToChangePage, retryOf, fixNote, meansOwner, describesImage, IMAGE_WHAT, asksSort, applySort, handOff, type Intent, type Sorted } from "./intent";
 import { ERROR_MAX, plainError, type LastBuild } from "../lib/chat-output";
 import { connectIntent, playConnect } from "./perm";
 import { handleEdit, editablePage, applyRevision } from "./edit-loop";
@@ -2124,7 +2124,9 @@ const WAIT_NOTE_MS = 3_000;
 const CONTINUE = "Continue from where you stopped.";
 // per chat and title: the document an answer made, and the answer that last went into it
 const answerDocs = new Map<string, { md: string; last: string }>();
-async function playChat(text: string, priv = false): Promise<void> {
+// returns "picture" or "build" when the model handed the message back as one of those (intent.ts handOff): the
+// reply is taken away and the caller starts it
+async function playChat(text: string, priv = false): Promise<"picture" | "build" | void> {
   const { push, pushBlock, showArtifact, conversation, context, attachedDocs, saveChat } = captureWork();
   const holder = push("ai", "");
   // until it settles, a saved copy of this reply is marked interrupted, with the question to ask again
@@ -2160,7 +2162,8 @@ async function playChat(text: string, priv = false): Promise<void> {
     const bub = holder.querySelector<HTMLElement>(".bub")!;
     let streamed = false, waitNote = 0, routed = false, lastLine: string | undefined, lineAt = 0, unqueue: (() => void) | undefined;
     const d = await patient(() => streamReply<Reply>(body, (t) => {
-      const shown = t && takeoverAsk(t).answer;
+      // a hand-off is one bracketed word and nothing else: never shown while it arrives
+      const shown = t && !/^\s*\[\[/.test(t) && takeoverAsk(t).answer;
       if (!shown) {
         if (streamed) { streamed = false; bub.innerHTML = ""; status(holder, "Thinking", typicalMs("chat")); }
         return;
@@ -2204,6 +2207,8 @@ async function playChat(text: string, priv = false): Promise<void> {
       // the engine went quiet mid-answer, or ran past the cap: what it wrote stays
       else if (d.stopped) holder.querySelector(".bub")!.insertAdjacentHTML("beforeend", `<div class="feednote" data-cut>${d.broke ? "This answer stopped before it finished." : "That answer was taking too long, so I stopped it."} <button type="button" class="btn small" data-continue>Continue?</button></div>`);
     };
+    const hand = priv ? null : handOff(answer);
+    if (hand) { holder.remove(); return hand; }
     if (answer) noteMs("chat", Date.now() - askedAt);
 
     if (!answer) throw new Error(d.error ?? "the model returned an empty message");
@@ -2802,7 +2807,30 @@ async function send(text: string, shown?: HTMLElement): Promise<void> {
       await playBuild(text);
     } else {
       S.eta = { start: Date.now(), ms: typicalMs("chat") };
-      await playChat(text, nowPrivate);
+      const hand = await playChat(text, nowPrivate);
+      if (hand) {
+        // the model read it as a picture or a build: its say on which, with the picture's words, then the same
+        // steps as a message the rules had read that way
+        const s = await sortedByModel(text, after);
+        const made = s && s.kind !== "chat" ? applySort({ kind: "chat" }, s, text) : null;
+        if (!made) {
+          push("ai", esc(hand === "picture" ? IMAGE_WHAT : "What should I build? Say it in a line, like “a website for my bakery”."));
+          if (hand === "picture") localTurn.imageNext = true;
+        } else if (made.kind === "generate" && !hasApp("images")) {
+          notOffered("asked_image"); push("ai", esc(imagesOff()));
+        } else if (made.kind === "generate") {
+          S.eta = { start: Date.now(), ms: typicalMs("image") };
+          await playGenerate("image", made.prompt);
+          madeIt(`I made an image of: ${made.prompt}. It is open in the work pane.`);
+        } else if (made.kind === "make" && !hasApp("build")) {
+          notOffered("asked_build"); push("ai", esc(notHereYet("Building websites and apps")));
+        } else if (made.kind === "make") {
+          built = true;
+          S.job = "build"; S.eta = { start: Date.now(), ms: typicalMs("site") };
+          await playMake(made.brief, made.deliverable);
+          madeIt(`I built it: ${titleFor(made.brief)}. It is open in the work pane.`);
+        }
+      }
     }
   } finally {
     typingOff();

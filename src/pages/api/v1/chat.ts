@@ -61,12 +61,11 @@ const SHARED_ON = !GUEST_ON && process.env.NEXY_STUDIOS === "off" && sharedHere(
 const IMAGES_THERE = sharedImagesUrl() ? " Nexy makes images there when asked." : "";
 // what the page around the chat does by itself, so a request it did not catch is never denied or made up
 const CLOUD_DOES = [
-  "In this chat you write text. Nexy itself does two more things when a message asks for them in plain words:",
-  ...(sharedImagesUrl() ? ["it makes a picture when the message starts like \"Make an image of a red fox\";"] : []),
-  "it builds a website or a game, on the Premium plan, when the message starts like \"Build me a website for my bakery\".",
-  "If the user asks you for a picture, a website, a game, an app or a file and you were given the request as chat, it was",
-  "not recognised. Never say it cannot be done, and never say that anything was built, created, generated or saved: nothing was.",
-  "Tell them, in their own language, to send it again starting with those English words.",
+  "In this chat you write text. Nexy itself makes pictures, and on the Premium plan builds websites, apps and games.",
+  ...(sharedImagesUrl() ? ["If the user's latest message asks you to make, draw, generate or design a picture, image, photo, logo, card, poster, meme, avatar or wallpaper (in any wording or language, typos included), reply with exactly [[picture]] and nothing else."] : []),
+  "If it asks you to build or make a website, web page, app, tool or game, reply with exactly [[build]] and nothing else.",
+  "Nexy then makes it. Use them only for a request to make one now. A question about pictures or websites (how to, whether you can, which is best) and any request for text (a plan, a schedule, a list, an email, a message, code, a poem, names, a recipe) is answered in words as usual.",
+  "Never say it cannot be done, and never say that anything was built, created, generated or saved: nothing was.",
 ];
 const WHERE = GUEST_ON
   ? [

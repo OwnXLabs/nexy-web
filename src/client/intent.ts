@@ -332,14 +332,19 @@ export function meansOwner(target: string, ownerName = ""): boolean {
 
 export type Sorted = { kind: "image"; prompt: string } | { kind: "build" } | { kind: "chat" };
 
-// Which messages the model is asked about before anything starts. Every one the rules read as a picture or a
-// build (a wrong start there costs a picture or a paid build), and a short message that is not a question: the
-// asks the rules miss are of that shape in any language ("generate elephant flying", "Bana bir kedi resmi yap").
-// A question or a long message goes straight to the chat, with no wait.
-export function asksSort(i: Intent, text: string): boolean {
-  if (i.kind === "imageWhat" || (i.kind === "generate" && i.medium === "image") || (i.kind === "make" && i.deliverable === "web_app") || i.kind === "build") return true;
-  const t = text.trim();
-  return i.kind === "chat" && !t.includes("\n") && !/[?？]\s*$/.test(t) && t.split(/\s+/).length <= 15 && t.length >= 6;
+// Which messages the model is asked about before anything starts: every one the rules read as a picture or a
+// build (a wrong start there costs a picture or a paid build). The asks the rules miss ("generate elephant
+// flying", "Bana bir kedi resmi yap") go to the chat, which hands them back (handOff below).
+export function asksSort(i: Intent, _text: string): boolean {
+  return i.kind === "imageWhat" || (i.kind === "generate" && i.medium === "image") || (i.kind === "make" && i.deliverable === "web_app") || i.kind === "build";
+}
+
+// A message the rules read as chat is not put to the model first: that cost every plain request about four
+// seconds on the free tier (a poem's first words went from 6 s to 15 s, 9 Dec 2026). The chat model itself hands
+// a picture or a build back with one of these, alone, as its whole reply; the app then starts it.
+export function handOff(reply: string): "picture" | "build" | null {
+  const m = /^\s*\[\[\s*(picture|image|build)\s*\]\]\s*$/i.exec(reply);
+  return m ? (m[1].toLowerCase() === "build" ? "build" : "picture") : null;
 }
 
 // the model's decision put in place of the rules'; a build keeps the brief the rules cut, where they cut one
