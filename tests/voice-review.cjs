@@ -44,7 +44,9 @@ const agent = (asked) => new Promise((r) => {
     let body = ''; req.on('data', (c) => { body += c; });
     req.on('end', () => {
       if (!req.url.startsWith('/v1/chat/completions')) { res.setHeader('content-type', 'application/json'); return res.end('{"data":[]}'); }
-      const b = JSON.parse(body || '{}'); asked.push(b.messages?.at(-1)?.content ?? '');
+      const b = JSON.parse(body || '{}');
+      // Nexy's own short call asking what the message wants (src/lib/sort.ts) is not a message the user sent
+      if (!String(b.messages?.[0]?.content ?? '').startsWith('You sort one message')) asked.push(b.messages?.at(-1)?.content ?? '');
       const reply = 'Sunny.';
       if (!b.stream) { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ choices: [{ message: { content: reply }, finish_reason: 'stop' }] })); }
       res.writeHead(200, { 'content-type': 'text/event-stream' });
