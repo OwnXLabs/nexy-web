@@ -30,10 +30,16 @@ export function readSort(reply: string): Sorted | null {
 }
 
 // null: the model is busy, away or did not decide; the caller keeps what its own rules said
-export async function sortAsk(text: string, ticket?: string | null): Promise<Sorted | null> {
+// last: what the picture Nexy made just before this message showed, when there was one
+export const AFTER = (last: string) =>
+  `Nexy has just made a picture for this person. It showed: "${last.replace(/["\n]/g, " ").slice(0, 600)}". ` +
+  'If the message asks to change, correct, redo or vary that picture, or describes what they wanted instead, it is "image", and "prompt" describes the whole new picture with the change made, not only the change. ' +
+  'If it asks for a different, new picture, describe that one alone and carry nothing over. If they have moved on to something else, sort it as usual.';
+
+export async function sortAsk(text: string, ticket?: string | null, last?: string): Promise<Sorted | null> {
   const res = await quietChat(LLM, {
     model: MODEL, max_tokens: 160, temperature: 0,
-    messages: [{ role: "system", content: SORT }, { role: "user", content: text.slice(0, 1500) }],
+    messages: [{ role: "system", content: last ? `${SORT}\n${AFTER(last)}` : SORT }, { role: "user", content: text.slice(0, 1500) }],
   }, AbortSignal.timeout(25_000), ticket);
   if (!res.ok) return null;
   return readSort(answerOf(await res.json()));
