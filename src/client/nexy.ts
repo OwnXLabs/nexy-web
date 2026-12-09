@@ -2156,7 +2156,7 @@ async function playChat(text: string, priv = false): Promise<"picture" | "build"
   // the last words on screen: if the model dies mid-answer, they stay up with Ask again
   let kept = "";
   try {
-    type Reply = { choices?: { message?: { content?: string; reasoning_content?: string } }[]; error?: string; browsed?: boolean; cut?: boolean; stopped?: boolean; broke?: boolean; engine?: string; answeredOn?: string; networkNotice?: string };
+    type Reply = { choices?: { message?: { content?: string; reasoning_content?: string } }[]; error?: string; notice?: string; browsed?: boolean; cut?: boolean; stopped?: boolean; broke?: boolean; engine?: string; answeredOn?: string; networkNotice?: string };
     // tz: routines the agent makes run at this device's local time
     const body = JSON.stringify({ messages: recent(thread), context: context(), private: priv, docs: await attachedDocs(priv), stream: true, tz: deviceZone(), ...(chat ? { chat } : {}), ...(engine ? { engine } : {}), ...(EVAL ? { eval: true } : {}) });
     const bub = holder.querySelector<HTMLElement>(".bub")!;
@@ -2202,6 +2202,9 @@ async function playChat(text: string, priv = false): Promise<"picture" | "build"
     const answer = d.cut || d.stopped ? closeBold(told.answer) : told.answer;
     const offer = () => {
       if (ask && !priv) offerTakeover(holder, ask);
+      // the network's own no (all busy, too long for the free tier) names Premium: the way to it is one press
+      if (inCloud && d.notice && /premium/i.test(answer) && !holder.querySelector("[data-plans]"))
+        holder.querySelector(".bub")!.insertAdjacentHTML("beforeend", ` <a class="btn small" data-plans href="/_auth/plans">See plans</a>`);
       // the model hit its length limit: say so rather than stop mid-sentence
       if (d.cut) holder.querySelector(".bub")!.insertAdjacentHTML("beforeend", `<div class="feednote" data-cut>Answer cut short. <button type="button" class="btn small" data-continue>Continue?</button></div>`);
       // the engine went quiet mid-answer, or ran past the cap: what it wrote stays
