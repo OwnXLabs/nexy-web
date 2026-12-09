@@ -2327,7 +2327,7 @@ function rephrased(prev: string, next: string, at?: number): boolean {
 
 const nearEnd = (th: HTMLElement) => th.scrollHeight - th.scrollTop - th.clientHeight < 90;
 
-function feedback(signal: "up" | "down" | "frustration" | "runError" | "rephrase", extra: { prompt: string; reply?: string; note?: string; error?: string; artifact?: string }): void {
+function feedback(signal: "up" | "down" | "cleared" | "frustration" | "runError" | "rephrase", extra: { prompt: string; reply?: string; note?: string; error?: string; artifact?: string }): void {
   if (isPrivate() || EVAL || !extra.prompt) return;
   fetch("/api/v1/feedback", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ signal, ...extra }) })
     .then((r) => { if (!r.ok) console.warn("[nexy] feedback not saved", r.status); })
@@ -2355,20 +2355,28 @@ function rateBar(msg: HTMLElement, prompt: string): void {
     n.innerHTML = html;
     return n;
   };
-  // one choice shows; pressing the other changes it, and each press is kept at once (a thumbs-down counts without a note)
+  // one choice shows; pressing the other changes it, pressing the same one again takes it back, and each press is
+  // kept at once (a thumbs-down counts without a note). The last press for a reply is its rating; "cleared" is none
   let picked = "";
   acts.onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-r]");
-    if (!b || b.dataset.r === picked) return;
+    if (!b) return;
+    if (b.dataset.r === picked) {
+      picked = "";
+      acts.querySelectorAll<HTMLButtonElement>("[data-r]").forEach((x) => { x.style.opacity = ""; x.style.color = ""; x.setAttribute("aria-pressed", "false"); });
+      feedback("cleared", { prompt, reply: reply() });
+      msg.querySelector(".rate")?.remove();
+      return;
+    }
     picked = b.dataset.r!;
     acts.querySelectorAll<HTMLButtonElement>("[data-r]").forEach((x) => { x.style.opacity = x === b ? "1" : ".35"; x.style.color = x === b ? "#fff" : ""; x.setAttribute("aria-pressed", String(x === b)); });
-    if (picked === "up") { feedback("up", { prompt, reply: reply() }); note(`<span class="faint">Thanks. Press the other thumb if you change your mind.</span>`); }
+    if (picked === "up") { feedback("up", { prompt, reply: reply() }); note(`<span class="faint">Thanks. Press it again to take it back.</span>`); }
     if (picked === "down") {
       feedback("down", { prompt, reply: reply() });
       const bar = note(`<input class="rate-note" placeholder="What was wrong? (optional)" style="flex:1;min-width:180px;font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#333);background:transparent;color:inherit">` +
         `<button class="btn small" data-send>Send</button>`);
       const inp = bar.querySelector<HTMLInputElement>(".rate-note")!;
-      const go = () => { const said = inp.value.trim(); if (said) feedback("down", { prompt, reply: reply(), note: said }); note(`<span class="faint">Thanks. Press the other thumb if you change your mind.</span>`); };
+      const go = () => { const said = inp.value.trim(); if (said) feedback("down", { prompt, reply: reply(), note: said }); note(`<span class="faint">Thanks. Press it again to take it back.</span>`); };
       bar.querySelector<HTMLButtonElement>("[data-send]")!.onclick = go;
       inp.onkeydown = (k) => { if (k.key === "Enter") go(); };
       if (!matchMedia("(pointer: coarse)").matches) inp.focus();

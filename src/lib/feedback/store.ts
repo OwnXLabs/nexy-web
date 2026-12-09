@@ -4,7 +4,8 @@ import { isPrivateSession, PrivateSessionOpen } from "../social/store.ts";
 
 const DIR = process.env.NEXY_DATA_DIR ? path.join(process.env.NEXY_DATA_DIR, "feedback") : "/var/lib/nexy/feedback";
 
-export type Signal = "up" | "down" | "frustration" | "runError" | "rephrase";
+// cleared: a thumb taken back. The last of up, down and cleared for a reply is its rating
+export type Signal = "up" | "down" | "cleared" | "frustration" | "runError" | "rephrase";
 export interface Entry {
   at: number; signal: Signal; prompt: string; reply?: string; note?: string;
   artifact?: string; error?: string; intent?: string;
@@ -12,7 +13,7 @@ export interface Entry {
 
 const file = (owner: string) => path.join(DIR, `${owner.replace(/[^\w-]/g, "_").slice(0, 64) || "owner"}.jsonl`);
 const cut = (s: unknown, n: number) => (typeof s === "string" ? s.slice(0, n) : undefined);
-const SIGNALS: Signal[] = ["up", "down", "frustration", "runError", "rephrase"];
+const SIGNALS: Signal[] = ["up", "down", "cleared", "frustration", "runError", "rephrase"];
 
 export function clean(raw: any): Entry | null {
   if (!raw || !SIGNALS.includes(raw.signal)) return null;
