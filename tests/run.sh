@@ -86,6 +86,7 @@ check "a guest code on a shared Own 1: text only and an AI that is down said pla
 check "images on a shared Own 1 (a guest code or an AI-only device): offered, asked once there through the app's door, shown like a local one, the daily limit said plainly; the greeting names that Own 1; never \"Make images on this Mac\"" node --test --test-timeout=180000 tests/guest-images.cjs
 check "pictures on Nexy Cloud: asked once of the model network with the gate's ticket, shown, the network's refusal said plainly; not offered without the address" node --test --test-timeout=180000 tests/cloud-pictures.cjs
 check "building on Nexy Cloud: in the asking account's own engine with the gate's ticket, one at a time each, shown; off, the page says so and tells the gate" node --test --test-timeout=180000 tests/cloud-build.cjs
+check "what people type (128 messages: common, testers' own, typos, other languages) sorted as a picture, a build or a chat; the ones that go wrong are the known list" ts tests/user-asks.test.ts
 check "image asks: a verb or \"an image of\" always, \"make an image\" asks what to show, a bare description only right after an image; held-out examples" ts tests/image-intent.test.ts
 check "held-back jobs on a guest code: page edits and research charts through NEXY_HEAVY_LLM_URL, else NEXY_LLM_URL" ts tests/heavy-door.test.ts
 check "routine approval: pending routines wait for Confirm or Discard, clean context vouched for" node --test --test-timeout=180000 tests/routine-approval.cjs
