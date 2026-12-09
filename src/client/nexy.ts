@@ -127,15 +127,21 @@ class FreeCapError extends Error { constructor(msg: string, readonly resetAt = 0
 // A non-2xx answer. `status` drives retries; the message is what a person reads,
 // so it never carries a bare status code.
 const SIGNED_OUT = "You were signed out. Sign in, then ask again.";
+// limit: the site's own "that is a lot, come back later" (a 429 that names a wait of a minute or more). It is the
+// site's sentence and is not tried again: the hourly limit on builds was shown as "busy with another job on this
+// machine" and asked 24 more times over four minutes (9 Dec 2026).
 class HttpError extends Error {
-  constructor(readonly status: number, detail = "") {
-    super([429, 502, 503, 504].includes(status) || !detail ? httpMsg(status) : detail);
+  readonly limit: boolean;
+  constructor(readonly status: number, detail = "", retryAfter = 0) {
+    const limit = status === 429 && retryAfter >= 60 && !!detail;
+    super(!limit && ([429, 502, 503, 504].includes(status) || !detail) ? httpMsg(status) : detail);
+    this.limit = limit;
   }
 }
 // loading, busy, or a dropped connection: worth waiting for, not worth showing
 // GONE: the machine failed a health check mid-request (streamReply); asking again later may work
 const GONE = "the machine did not answer";
-const transient = (e: unknown) => e instanceof HttpError ? [429, 502, 503, 504].includes(e.status) : e instanceof TypeError || (e as Error)?.message === GONE;
+const transient = (e: unknown) => e instanceof HttpError ? !e.limit && [429, 502, 503, 504].includes(e.status) : e instanceof TypeError || (e as Error)?.message === GONE;
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 const api = async <T>(path: string, init?: RequestInit): Promise<T> => {
@@ -150,7 +156,7 @@ const api = async <T>(path: string, init?: RequestInit): Promise<T> => {
       throw new HttpError(401, SIGNED_OUT);
     if (r.ok) return r;
     const detail = await r.json().then((j) => String(j?.error ?? ""), () => "");
-    throw new HttpError(r.status, detail);
+    throw new HttpError(r.status, detail, Number(r.headers.get("retry-after")) || 0);
   };
   const read = !init?.method || init.method === "GET";
   for (let i = 0; ; i++) {
