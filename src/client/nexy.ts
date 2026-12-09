@@ -1115,7 +1115,7 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
         noteBuild({ brief, deliverable: "web_app", id: buildId, outcome: "done" });
         gen.replaceWith(output);
         // a page that wants live data from another site: said as what it means, since no change to the page fixes it
-        const live = /outside the page/.test(reason) ? " Pages built here cannot load live data from other sites yet, so that part stays empty." : "";
+        const live = /outside the page/.test(reason) ? " Pages built here can load live data only from a few public price feeds (Binance, Coinbase, CoinGecko), so that part stays empty." : "";
         push("ai", `Here it is, ${ON_RIGHT}, but it may not work fully: ${esc(reason.split(/[:;](?!\/\/)/)[0])}.${live} Ask me to change something, or press Try again for a new version (that uses your plan).`);
         window.dispatchEvent(new CustomEvent("nexy:files-changed"));
         saveChat();

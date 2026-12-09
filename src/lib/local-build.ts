@@ -105,8 +105,12 @@ export function checkPage(html: string, brief: string): string {
   return "";
 }
 
-// nothing the page asks for can load: the browser enforces what the check above reads
-const CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; worker-src blob:">`;
+// Live market prices: the public, keyless APIs a built page may ask with fetch(), and nothing else on the internet
+// (a tester's trading app, 8 Dec 2026: its Binance call was refused and the chart stayed empty). Each answers a
+// framed page from any site (checked 9 Dec). The person's browser asks them directly, so they see its address.
+export const LIVE_DATA = ["https://api.binance.com", "https://data-api.binance.vision", "https://api.coingecko.com", "https://api.exchange.coinbase.com"];
+// nothing else the page asks for can load: the browser enforces what the check above reads
+const CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; worker-src blob:; connect-src ${LIVE_DATA.join(" ")}">`;
 // first, so the page's own rules win: width:100% plus padding no longer spills off the side
 const BASE = "<style>*,::before,::after{box-sizing:border-box}</style>";
 export function offline(html: string): string {
@@ -141,6 +145,8 @@ export function promptFor(brief: string, fix = ""): string {
     // a game's file is the longest kind, and the answer's limit is the paid model's (8,192 tokens at most, its
     // thinking included): unasked, about one game in three ran past it and was cut off mid-file (7 Dec 2026)
     ...(GAME.test(brief) ? GAME_GUIDE : []),
+    // the one thing a page may load from the internet
+    `Only if it needs live market prices: fetch() them from ${LIVE_DATA.map((u) => u.replace("https://", "")).join(", ")} (public, no key; for candles api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=200), show "Loading…" first and a plain message in the page if a request fails. Nothing else on the internet can be loaded.`,
     ...(fix ? [`Your last version did not pass a check: ${fix}. Fix that this time.`] : []),
     "Save it as index.html.",
   ].join("\n");
