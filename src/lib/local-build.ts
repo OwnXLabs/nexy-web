@@ -83,6 +83,11 @@ export function topicWords(brief: string): string[] {
 // external loads: the page must work with nothing outside it
 const OUTSIDE = /<(?:script|img|link|iframe|audio|video|source|embed|object)\b[^>]*?\s(?:src|href|data)\s*=\s*["']?(?!data:|blob:|#|javascript:)([^"'\s>]+)|url\(\s*["']?((?:https?:)?\/\/[^"')\s]+)|@import\s+(?:url\()?["']?([^"');\s]+)/i;
 
+// every address the page would load from outside itself
+export function outsideLoads(html: string): string[] {
+  return [...html.matchAll(new RegExp(OUTSIDE.source, "gi"))].map((m) => m[1] ?? m[2] ?? m[3] ?? "").filter(Boolean);
+}
+
 // why the page cannot be shown, or "" when it can
 export function checkPage(html: string, brief: string): string {
   if (html.length < 200 || !/<(?:body|div|main|section|canvas|svg|h1)\b/i.test(html)) return "it wrote no page";

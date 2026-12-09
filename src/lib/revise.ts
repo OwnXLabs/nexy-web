@@ -6,6 +6,7 @@
 // rewrite of a 30 KB page would take minutes on this machine and could change everything else.
 
 import { answerOf, quietChat, starved } from "./quiet.ts";
+import { outsideLoads } from "./local-build.ts";
 
 // a job this computer's model is held back from: the app's door to a shared Own 1 when it gives one
 const LLM = (process.env.NEXY_HEAVY_LLM_URL || (process.env.NEXY_LLM_URL ?? "http://127.0.0.1:8080")).replace(/\/+$/, "");
@@ -253,6 +254,10 @@ export async function revise(html: string, instruction: string, opts: { game?: b
   const r = applyPlan(masked.text, plan);
   const p = opts.game ? propagateSettings(r.html, plan.edits) : { text: r.html, changed: 0 };
   const out = unmask(p.text, masked.kept);
+  // a change that points at photos or files on other sites: the page cannot load them (its own policy), so it
+  // would show broken pictures (a tester's "add photos", 9 Dec 2026). Nothing is changed, and that is said
+  const had = new Set(outsideLoads(html));
+  if (outsideLoads(out).some((u) => !had.has(u))) throw new NoChange("that change needs pictures or files from other sites, and a page built here cannot load them");
   // a picked part arrives wrapped; what was asked is after "The change: "
   const at = instruction.lastIndexOf("The change: "), change = at >= 0 ? instruction.slice(at + 12) : instruction;
   return { ...r, html: out, say: tidySay(plan.say), unmet: unmet(html, out, change, plan.say) };

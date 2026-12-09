@@ -19,8 +19,16 @@ export const STORAGE_SHIM =
   `(function(){try{localStorage.getItem("_")}catch(_){var m=function(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},` +
   `setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},` +
   `get length(){return Object.keys(d).length}}};["localStorage","sessionStorage"].forEach(function(n){try{Object.defineProperty(window,n,{value:m(),configurable:true})}catch(_){}})}})();`;
+// Links inside a page shown in a frame. The frame's address is the app's, so "#menu" pointed at the app and a
+// press on a tab did nothing or emptied the frame (9 Dec 2026). A "#name" link scrolls to that part of the page;
+// a link to a file the page does not have ("contact.html") does nothing; a link to another site is left alone.
+export const LINKS =
+  `(function(){document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a||e.defaultPrevented)return;` +
+  `var h=a.getAttribute("href")||"";if(h.charAt(0)==="#"){e.preventDefault();var id=h.slice(1);try{id=decodeURIComponent(id)}catch(_){}` +
+  `var t=id?(document.getElementById(id)||document.getElementsByName(id)[0]):document.documentElement;if(t&&t.scrollIntoView)t.scrollIntoView({behavior:"smooth",block:"start"});return}` +
+  `if(!/^[a-z][a-z0-9+.-]*:/i.test(h)&&h.slice(0,2)!=="//")e.preventDefault()})})();`;
 const PROBE =
-  `<script>${STORAGE_SHIM}(function(){function r(m){try{parent.postMessage({nexyRunError:String(m).slice(0,200)},"*")}catch(_){}}` +
+  `<script>${STORAGE_SHIM}${LINKS}(function(){function r(m){try{parent.postMessage({nexyRunError:String(m).slice(0,200)},"*")}catch(_){}}` +
   `addEventListener("error",function(e){r((e.message||e.error)+(e.lineno?" (line "+e.lineno+(e.colno?":"+e.colno:"")+")":""))});` +
   `addEventListener("unhandledrejection",function(e){r(e.reason&&e.reason.message||e.reason)})})()</script>`;
 // A page with no background of its own showed the app's dark background through the frame, under
@@ -34,6 +42,8 @@ function atHead(html: string, head: string): string {
   return head + html;
 }
 export const readable = (html: string): string => atHead(html, READABLE);
+// a page opened in its own tab is framed too: its links get the same handling
+export const withLinks = (html: string): string => atHead(html, `<script>${LINKS}</script>`);
 // the picker rides with the probe, so Select works on any page Nexy shows
 export const withProbe = (html: string): string => atHead(html, READABLE + PROBE + PICK);
 

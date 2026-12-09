@@ -1,5 +1,6 @@
 import { show, type Artifact } from "./canvas";
 import { httpMsg } from "./http";
+import { inCloud } from "./place";
 
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
@@ -167,7 +168,8 @@ function mount(host: HTMLElement, o: { title: string; src: string; meta?: string
     `<button class="btn small" type="button" data-e="rot"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Rotate</button>` +
     `<button class="btn small" type="button" data-e="flip">Flip</button>` +
     `<button class="btn small" type="button" data-e="reset">Reset</button><span class="sp"></span>` +
-    `<button class="btn small" type="button" data-e="up" title="Real-ESRGAN on this machine">Upscale 2×</button>` +
+    // the upscaler is an app on an Own1 or a computer; Nexy Cloud has none, and a plain 2× resample only blurs
+    (inCloud ? "" : `<button class="btn small" type="button" data-e="up" title="Real-ESRGAN on this machine">Upscale 2×</button>`) +
     `<button class="btn small primary" type="button" data-e="export">Export as new file</button></div></div>`;
 
   const box = host.querySelector<HTMLElement>(".img")!;

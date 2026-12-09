@@ -51,3 +51,11 @@ test("the prompt carries the names, the fix and the file", () => {
   assert.match(p, /Never invent an address, phone number[^.]*years in business, awards[^.]*claims; [^.]*\[Your address\]/, "no made-up facts");
   assert.doesNotMatch(promptFor("build me a website for a ping pong ball business"), /start screen/);
 });
+
+test("what a page would load from outside itself is listed; pictures held in the page are not", async () => {
+  const { outsideLoads } = await import("../src/lib/local-build.ts");
+  assert.deepEqual(outsideLoads('<img src="https://images.example.com/pizza.jpg"><img src="data:image/png;base64,AAAA"><a href="https://example.com">site</a><div style="background:url(//cdn.example.com/x.png)"></div>'),
+    ["https://images.example.com/pizza.jpg", "//cdn.example.com/x.png"]);
+  assert.deepEqual(outsideLoads("<h1>Our Pizza</h1><svg></svg>"), []);
+});
+

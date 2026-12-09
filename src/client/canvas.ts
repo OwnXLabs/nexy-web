@@ -3,7 +3,7 @@ import { hasStudio } from "./place";
 import { pickFor } from "./pick";
 import { chatScope, visibleChat, inChat } from "./chat-scope";
 import type { ChatOutput } from "../lib/chat-output";
-import { htmlArtifact, gameArtifact, markdownArtifact, readable } from "./content-view";
+import { htmlArtifact, gameArtifact, markdownArtifact, readable, withLinks } from "./content-view";
 import { imageArtifact } from "./image-tools";
 import { sheetArtifact } from "./sheet-view";
 import { artifactFor } from "./artifacts";
@@ -562,7 +562,7 @@ function opener(a: Artifact): { label: string; go: () => void } | null {
   // the page as it is on the right, edits included; Own Build's preview is the original
   const page = a.kind === "html" || a.kind === "game" ? a.source?.get() : undefined;
   if (page?.trim()) return { label: "Open in a new tab", go: () => {
-    const p = a.source?.get() ?? page;
+    const p = withLinks(a.source?.get() ?? page);
     const attr = p.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
     const shell = `<!doctype html><meta charset="utf-8"><title>${esc(a.title ?? "Preview")}</title><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style><iframe sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads" srcdoc="${attr}"></iframe>`;
     const url = URL.createObjectURL(new Blob([shell], { type: "text/html" }));

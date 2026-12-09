@@ -2508,7 +2508,9 @@ async function playRevise(text: string, priv: boolean, part?: Picked | null): Pr
   } catch (e) {
     // the model answered with nothing that fits this page: said in plain words, with what to try
     const msg = errText(e), none = /did not return a change|changes matched the page|wrote no change/.test(msg);
-    bub.innerHTML = none
+    bub.innerHTML = /from other sites/.test(msg)
+      ? "I cannot put photos from the web into a page built here, so nothing on it was changed. Ask for a drawing made in the page itself, for example “add a simple illustration of a pizza”."
+      : none
       ? "I could not make that change to the page, so nothing on it was changed. Ask for one smaller change at a time, saying where on the page it goes."
       : `I could not change the page: <code>${esc(msg)}</code> Nothing on it was changed.`;
   }
