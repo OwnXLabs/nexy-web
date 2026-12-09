@@ -134,3 +134,13 @@ test("what counts as missing, on known-good and known-broken changes", () => {
   assert.deepEqual(unmet(PAGE, navy, 'add "Order online" and our email hello@sunrise.test, phone +63 912 345 6789, sourdough $6.50'),
     ["Order online", "$6.50", "hello@sunrise.test", "+63 912 345 6789"]);
 });
+
+test("a change to the looks that the model describes as something added is not missing words; asked-for words still are", async () => {
+  const { unmet } = await import("../src/lib/revise.ts");
+  const page = "<html><body><h1>Sky High Kites</h1><p>Kites for every wind.</p></body></html>";
+  const styled = page.replace("<h1>", '<h1 style="background:repeating-linear-gradient(45deg,#f33 0 10px,#39f 10px 20px)">');
+  assert.deepEqual(unmet(page, styled, "Make it more colourful, with a striped pattern behind the headline", "Added a colourful striped banner behind the headline."), []);
+  assert.deepEqual(unmet(page, styled, "add a section with our opening hours", "Added the opening hours."), ["the new text"]);
+  assert.deepEqual(unmet(page, page, "tidy it up", "Added a contact section."), ["the new text"]);
+});
+

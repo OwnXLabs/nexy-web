@@ -22,6 +22,8 @@ const SYSTEM = [
   "- say: one short sentence, plain English, saying what you changed. Do not think out loud.",
   "If a value appears in more than one place (defaults and the settings actually used), change every place. Never repeat an edit.",
   "Change only what was asked. Never return the whole page. Never add links to images, fonts, scripts or anything else outside this page.",
+  // "rebuild it with those changes" filled [Price] and [Your phone number] with made-up ones (9 Dec 2026)
+  "Never invent a fact: an address, phone number, email, price, opening hours, year, award or review goes on the page only if the person gave it in the change. A placeholder such as [Your address] stays until they do; say so in say.",
   "No markdown, no comments.",
 ].join("\n");
 
@@ -148,6 +150,9 @@ const PHONE = /\+?\d[\d ()-]{6,}\d/g;
 // "add a section with our opening hours", "added the address": new words for the page
 const ADDS_WORDS = /\b(?:add(?:s|ed|ing)?|insert(?:s|ed)?|include[sd]?|put|write|wrote|list(?:ed)?|mention(?:s|ed)?)\b(?:\s+(?!(?:to|on|onto|around|under|behind|for|in|into)\b)[\w'’-]+){0,4}?\s+(?:section|paragraph|heading|text|line|lines|list|hours|footer|address|phone|email|prices?|menu|testimonials?|faq|tagline|quote|reviews?|story|description|caption|contact|banner|notice|announcement|opening|times)\b/i;
 
+// a request about how the page looks, not what it says
+const LOOKS = /\b(?:colou?rs?|colou?rful|patterns?|strip(?:e|es|ed|y)|gradients?|backgrounds?|fonts?|bigger|smaller|larger|darker|lighter|brighter|bold|rounded|spacing|shadows?|animat\w+|style|styling|theme|look|looks)\b/i;
+
 // What the person asked to see on the page that is not on it after the change: concrete
 // words from the request (times, days, quoted text, prices, an email or phone number), and
 // new text at all when the request or the model's own summary says words were added. Small
@@ -169,7 +174,9 @@ export function unmet(before: string, after: string, change: string, say = ""): 
     const x = (m[1] ?? m[2] ?? m[0]).trim(), low = (p: string) => p.toLowerCase().replace(/\s+/g, " ");
     want(x, low(was).includes(low(x)), low(now).includes(low(x)));
   }
-  if (!missing.length && was === now && (ADDS_WORDS.test(change) || ADDS_WORDS.test(say))) missing.push("the new text");
+  // the model's own "added a striped banner" after a request about looks is a look, not missing words: a tester's
+  // "more colourful, with a striped pattern" changed the page and was told the new text had not arrived (9 Dec 2026)
+  if (!missing.length && was === now && (ADDS_WORDS.test(change) || (ADDS_WORDS.test(say) && !LOOKS.test(change)))) missing.push("the new text");
   // a change that gives other text a colour that reads (header,p{color:#cde8f5}) is not judged by the body's colours
   if (reads(before) !== false && reads(after) === false && !newColourReads(before, after)) missing.push(UNREADABLE);
   return missing.slice(0, 6);
