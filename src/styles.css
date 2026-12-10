@@ -1345,6 +1345,8 @@ body.rail-closed .stage{--lw:0px}
   .line textarea{color:#fff}
   .line textarea::placeholder{color:var(--fg2)}
   .composer .usage{margin:8px 8px 0}
+  /* a finger-sized link that looks the same: the room is taken back by the margin */
+  .composer .usage .ulink{padding:9px 6px;margin:-9px -6px}
   html.kbd .composer{margin-bottom:8px}
   html.kbd #__demo_banner{display:none!important}
   .welcome-toast{bottom:124px}

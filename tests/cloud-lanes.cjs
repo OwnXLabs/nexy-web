@@ -105,3 +105,63 @@ test('Nexy Cloud: no credits UI, Manage account, the free limit, and the paid la
     await ctx.close();
   } finally { await b.close(); s.p.kill(); e.srv.close(); }
 });
+
+// On a phone the way to Premium is on the chat screen itself, and the account button says who is signed in.
+test('Nexy Cloud on a phone: Premium one tap from the chat, Plans in the account menu, "Your account" or "Guest", never "Owner"', { timeout: 120000 }, async () => {
+  assert(fs.existsSync(ENTRY), 'build first: npm run build');
+  const e = await engine();
+  const s = await start({
+    NEXY_PLACE: 'cloud', NEXY_STUDIOS: 'off', NEXY_TRUST_GATE_USER: '1', NEXY_ENGINES: 'nexy-engine', NEXY_DEFAULT_ENGINE: 'nexy-engine',
+    NEXY_ENGINE_NEXY_ENGINE_URL: e.url, NEXY_ENGINE_NEXY_ENGINE_KEY: 'k', NEXY_LLM_URL: e.url, NEXY_NETWORK_MODEL: 'qwen3-1.7b',
+  });
+  const b = await chromium.launch();
+  const open = async (guest) => {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, extraHTTPHeaders: { 'x-nexy-user': guest ? 'g01' : 't01' } });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', (x) => errors.push(x.message));
+    const free = { used: 3, cap: guest ? 10 : 50, reset_at: Date.now() + 3600e3, ...(guest ? { signed_cap: 50 } : {}) };
+    await page.route('**/_auth/me', (r) => r.fulfill({ json: { free, credits: { balance: 0, welcome: 0, fast: false, purchases: true } } }));
+    await page.route('**/_auth/status', (r) => r.fulfill({ json: { guest, signed_in: !guest } }));
+    await page.goto(s.base + '/');
+    await page.locator('#input').waitFor({ timeout: 20000 });
+    return { page, ctx, errors };
+  };
+  const onScreen = async (page, sel) => {
+    const box = await page.locator(sel).boundingBox();
+    assert(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844, `${sel} is on the screen: ${JSON.stringify(box)}`);
+    assert(box.height >= 24, `${sel} is tall enough to tap: ${box.height}`);
+  };
+  try {
+    // an account: the line under the composer goes to the plans
+    let { page, ctx, errors } = await open(false);
+    const link = page.locator('.composer #usage a.ulink');
+    await link.waitFor({ timeout: 20000 });
+    assert.match(await link.innerText(), /Go Premium/);
+    assert.equal(await link.getAttribute('href'), '/_auth/plans');
+    await onScreen(page, '.composer #usage a.ulink');
+    // the menu: two taps to the account menu, Plans in it and on the screen
+    await page.locator('#mMenu').tap();
+    await page.locator('#profileBtn').tap();
+    await page.locator('#pmenu.open #pmPlans').waitFor({ timeout: 5000 });
+    await onScreen(page, '#pmPlans');
+    const who = async () => `${(await page.locator('#profileBtn').innerText())} | ${(await page.locator('#pmenu .pm-h').innerText())}`.replace(/\s+/g, ' ');
+    assert.match(await who(), /Your account.*Your account/);
+    assert.doesNotMatch(await who(), /Owner/);
+    assert.equal((await page.locator('#pmOut').innerText()).trim(), 'Sign out');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+
+    // a guest: Guest, Sign in, and the line offers the account's free messages before anything paid
+    ({ page, ctx, errors } = await open(true));
+    await page.locator('.composer #usage a.ulink').waitFor({ timeout: 20000 });
+    assert.match(await page.locator('.composer #usage a.ulink').innerText(), /Sign in for 50 a day/);
+    await page.locator('#pmOut', { hasText: 'Sign in' }).waitFor({ state: 'attached', timeout: 10000 });
+    await page.locator('#mMenu').tap();
+    await page.locator('#profileBtn').tap();
+    const w = `${(await page.locator('#profileBtn').innerText())} | ${(await page.locator('#pmenu .pm-h').innerText())}`.replace(/\s+/g, ' ');
+    assert.match(w, /Guest.*Guest/);
+    assert.doesNotMatch(w, /Owner|Your account/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await b.close(); s.p.kill(); e.srv.close(); }
+});

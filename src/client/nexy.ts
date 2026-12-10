@@ -2981,7 +2981,11 @@ function wireProfile(): void {
     let guest = false;
     fetch("/_auth/status", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((st: { guest?: boolean } | null) => {
       guest = !!st?.guest;
-      if (guest) out.textContent = "Sign in";
+      if (!guest) return;
+      out.textContent = "Sign in";
+      // a guest seat is not an account: the button and the menu say so
+      document.querySelectorAll("[data-who]").forEach((el) => { el.textContent = "Guest"; });
+      document.querySelectorAll("[data-who-av]").forEach((el) => { el.textContent = "G"; });
     }).catch((e: Error) => console.warn("[nexy] sign-in state not read", e));
     out.addEventListener("click", async () => {
       m.classList.remove("open");

@@ -68,7 +68,7 @@ const on = local && sharedHere() ? guestOn() : "";
     <div class="gs" id="gs" hidden></div>
     <div class="userwrap">
       <div class="pmenu" id="pmenu">
-        <div class="pm-h"><div class="avatar">{guest ? "G" : cloud ? "Y" : "O"}</div><div><div class="n">{guest ? "Guest" : cloud ? "Your account" : "Owner"}</div><div class="d">{guest ? on : cloud ? "Nexy Cloud" : "this machine"}</div></div></div>
+        <div class="pm-h"><div class="avatar" data-who-av>{guest ? "G" : cloud ? "Y" : "O"}</div><div><div class="n" data-who>{guest ? "Guest" : cloud ? "Your account" : "Owner"}</div><div class="d">{guest ? on : cloud ? "Nexy Cloud" : "this machine"}</div></div></div>
         <div class="pm-sec">Workspace</div>
         <div id="pmWs"></div>
         <div class="pm-sec"></div>
@@ -82,7 +82,7 @@ const on = local && sharedHere() ? guestOn() : "";
         <button type="button" class="pm-i" id="pmHelp">Help</button>
         {cloud && <button type="button" class="pm-i" id="pmOut">Sign out</button>}
       </div>
-      <button class="user" type="button" id="profileBtn"><div class="avatar">{guest ? "G" : "O"}</div><div><div class="n">{guest ? "Guest" : "Owner"}</div><div class="d" id="pmWsName">{cloud ? "Nexy Cloud" : guest ? on : local ? "This computer" : "Own1"}</div></div><svg class="i" style="margin-left:auto;color:var(--fg3)" viewBox="0 0 24 24"><path d="m8 14 4-4 4 4"/></svg></button>
+      <button class="user" type="button" id="profileBtn"><div class="avatar" data-who-av>{guest ? "G" : cloud ? "Y" : "O"}</div><div><div class="n" data-who>{guest ? "Guest" : cloud ? "Your account" : "Owner"}</div><div class="d" id="pmWsName">{cloud ? "Nexy Cloud" : guest ? on : local ? "This computer" : "Own1"}</div></div><svg class="i" style="margin-left:auto;color:var(--fg3)" viewBox="0 0 24 24"><path d="m8 14 4-4 4 4"/></svg></button>
     </div>
   </aside>
 
