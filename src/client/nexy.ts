@@ -37,6 +37,7 @@ import { IC, DOTS, openCtx, confirmDel, inlineRename } from "./menus";
 import { matchMemory, playMemory, noteExampleRoutine, deviceZone, showWaitingRoutines } from "./memory";
 import { initSettings, notify, openSettings, prefs } from "./settings";
 import { initLanding, homeNode, did, welcome, modelState, modelReady } from "./landing";
+import { aboveComposer } from "./above";
 import { initAurora } from "./aurora";
 import { afterTurn, capCard, queueSkip, readUsage, unqueueSkip, usageNow, welcomeNote } from "./usage";
 import { httpMsg, errText, unreachable, away } from "./http";
@@ -2935,6 +2936,9 @@ function toast(msg: string): void {
     document.body.appendChild(t);
   }
   t.textContent = msg;
+  // on a phone the note sits just above the message box, never on it; the first-visit note makes way for it
+  t.style.bottom = aboveComposer(innerHeight);
+  document.querySelector(".welcome-toast")?.remove();
   t.classList.add("show");
   window.clearTimeout((t as HTMLElement & { _h?: number })._h);
   (t as HTMLElement & { _h?: number })._h = window.setTimeout(() => t!.classList.remove("show"), 3200);

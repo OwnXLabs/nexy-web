@@ -5,6 +5,7 @@ import { boxHere, hasApp, here, inCloud, onGuestCode, onOwn1, sharedOn } from ".
 import { httpMsg } from "./http";
 import { isPrivate } from "./private";
 import { prefs } from "./settings";
+import { aboveComposer } from "./above";
 
 export interface LandingHooks {
   send(text: string): void;
@@ -255,8 +256,14 @@ export function welcome(): void {
   const w = document.createElement("div");
   w.className = "welcome-toast";
   w.innerHTML = `<span class="led ok"></span>${phone ? "All set. Approvals will come here." : `You’re all set. Nexy is ready on ${here}.`}`;
-  $(".main")?.appendChild(w);
-  setTimeout(() => w.remove(), 4600);
+  const main = $(".main");
+  main?.appendChild(w);
+  // the message box grows (the plan line under it on Nexy Cloud): the note is placed above it, wherever it ends
+  const place = () => { if (main) w.style.bottom = aboveComposer(main.getBoundingClientRect().bottom); };
+  place();
+  const comp = $(".composer"), grown = comp && typeof ResizeObserver === "function" ? new ResizeObserver(place) : null;
+  if (comp) grown?.observe(comp);
+  setTimeout(() => { grown?.disconnect(); w.remove(); }, 4600);
 }
 
 // the box's hint line cycles through things to try, each one something that works here
