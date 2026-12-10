@@ -37,7 +37,8 @@ async function door() {
     const send = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     if (req.method === 'POST' && req.url === '/v1/images/generations') {
       s.images.push(JSON.parse(raw || '{}'));
-      if (s.refuse) return send(s.refuse[0], { error: { message: s.refuse[1], type: 'router' } });
+      // `slow`: the refusal comes after that many ms, as a real maker's does, so the page's waiting line can be seen
+      if (s.refuse) { const r = s.refuse; return void setTimeout(() => send(r[0], { error: { message: r[1], type: 'router' } }), s.slow || 0); }
       return send(200, { created: 1, data: [{ b64_json: png() }] });
     }
     if (req.method === 'POST' && req.url === '/v1/chat/completions') { s.chats++; return send(200, { choices: [{ message: { content: 'Hello from the shared Own 1.' }, finish_reason: 'stop' }] }); }
@@ -171,7 +172,7 @@ test('an image the shared Own 1 failed: the router\'s plain words while it works
   const s = await start({ NEXY_OWN1_GUEST: '1', NEXY_OWN1_GUEST_ON: "John's Own 1", NEXY_LLM_URL: d.url, NEXY_SHARED_IMAGES_URL: d.url });
   try {
     const { page } = await open(b, s.base);
-    d.images = []; d.chats = 0; d.refuse = [503, FAILED];
+    d.images = []; d.chats = 0; d.refuse = [503, FAILED]; d.slow = 1500;
     await say(page, 'make an image of a lighthouse at dusk');
     await page.getByText(/Making the image on John's Own 1… this can take a few minutes\./).first().waitFor({ timeout: 10000 });
     await page.getByText(FAILED).first().waitFor({ timeout: 20000 });
@@ -179,7 +180,7 @@ test('an image the shared Own 1 failed: the router\'s plain words while it works
     d.refuse = null;
     await say(page, 'thanks, what is a lighthouse for?');
     assert.ok(await until(async () => d.chats > 0), 'chat still goes to the shared Own 1');
-  } finally { s.stop(); d.refuse = null; }
+  } finally { s.stop(); d.refuse = null; d.slow = 0; }
 });
 
 test('the server waits past the router for an image: node:http, 440 s, never fetch\'s 300 s header limit', () => {
