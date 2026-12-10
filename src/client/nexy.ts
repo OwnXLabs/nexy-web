@@ -807,7 +807,7 @@ function shortTitle(prompt: string, fallback: string): string {
   const core = prompt.split("\n")[0].split(/[,;:.!?](?:\s|$)/)[0]
     .replace(/^\s*(?:hey\s+nexy[,\s]+)?(?:please\s+)?(?:can you\s+)?(?:generate|make|draw|create|paint|produce|give)\s+(?:me\s+)?(?:an?\s+|some\s+)?/i, "")
     .replace(/^(?:image|picture|photo|illustration|beat|track|song)\s+(?:of\s+|about\s+|with\s+)?(?:an?\s+|the\s+)?/i, "")
-    .replace(/[^\p{L}\p{N}\s'-]/gu, " ").replace(/\s+/g, " ").trim();
+    .replace(/[^\p{L}\p{N}\s'’-]/gu, " ").replace(/\s+/g, " ").trim();
   if (!core) return fallback;
   const cut = core.length <= 32 ? core : core.slice(0, 32).replace(/\s+\S*$/, "");
   return cut.charAt(0).toUpperCase() + cut.slice(1);

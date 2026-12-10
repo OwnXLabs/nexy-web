@@ -135,16 +135,23 @@ test('Nexy Cloud on a phone: Premium one tap from the chat, Plans in the account
     // an account: the line under the composer goes to the plans
     let { page, ctx, errors } = await open(false);
     // notes never sit on the message box: the first-visit note, then the Work button's on an empty chat, which replaces it
+    // the note follows the box as it grows (the plan line arrives after the page): settled within a moment, not a frame
     const clear = async (sel) => {
-      const [n, c] = [await page.locator(sel).boundingBox(), await page.locator('.composer').boundingBox()];
-      assert(n && c && n.y + n.height <= c.y, `${sel} ends above the message box: ${JSON.stringify(n)} / ${JSON.stringify(c)}`);
+      let n, c;
+      for (let i = 0; i < 20; i++) {
+        if (!(await page.locator(sel).count())) return;   // the first-visit note is gone after a few seconds
+        [n, c] = [await page.locator(sel).boundingBox(), await page.locator('.composer').boundingBox()];
+        if (n && c && n.y + n.height <= c.y) return;
+        await sleep(100);
+      }
+      assert.fail(`${sel} ends above the message box: ${JSON.stringify(n)} / ${JSON.stringify(c)}`);
     };
     await page.locator('.composer #usage a.ulink').waitFor({ timeout: 20000 });
     if (await page.locator('.welcome-toast').count()) await clear('.welcome-toast');
     await page.locator('#mWork').tap();
     await page.locator('#toast.show').waitFor({ timeout: 5000 });
     assert.match(await page.locator('#toast').innerText(), /Nothing here yet/);
-    await clear('#toast');
+    assert.equal(await page.locator('#toast.show').count(), 1); await clear('#toast');
     assert.equal(await page.locator('.welcome-toast').count(), 0, 'one note at a time');
     const link = page.locator('.composer #usage a.ulink');
     await link.waitFor({ timeout: 20000 });
