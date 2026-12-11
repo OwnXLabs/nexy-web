@@ -40,6 +40,14 @@ test("the router's own sentence for 503, 429, 403 and 413 is the words, never it
   }
 });
 
+// Nexy Cloud's model network never passes a Premium turn to a shared computer: it says so (402 used up, 503 away)
+test("a Premium turn the paid lane could not finish is its sentence too, for the page to ask about", () => {
+  for (const [code, said, result] of [[402, "Your Premium allowance is used up.", "model-unpaid"], [503, "Premium can't answer right now.", "model-offline"]] as const) {
+    const r = refusal(new Error(`agent gateway upstream failed: model server ${code}: ${routerSaid(code, said)}`));
+    assert.deepEqual(r, { code, message: said, result });
+  }
+});
+
 test("a refusal cut short on the way keeps its sentence only when it arrived whole", () => {
   const whole = `model server 429: ${routerSaid(429, LIMIT)}`;
   assert.equal(refusal(whole.slice(0, whole.indexOf(LIMIT) + LIMIT.length + 1))?.message, LIMIT);

@@ -2213,6 +2213,9 @@ async function playChat(text: string, priv = false): Promise<"picture" | "build"
     const ask = told.ask;
     // an answer cut mid-bold showed a stray "**"
     const answer = d.cut || d.stopped ? closeBold(told.answer) : told.answer;
+    // a Premium turn that could not be finished on Premium: the model network's no becomes the ask, not a reply
+    const unfinished = inCloud && d.notice ? askOf(answer) : null;
+    if (unfinished) throw new PremiumAskError(unfinished, answer, !!usageNow()?.credits?.purchases);
     const offer = () => {
       if (ask && !priv) offerTakeover(holder, ask);
       // the network's own no (all busy, too long for the free tier) names Premium: the way to it is one press

@@ -252,5 +252,29 @@ test('Nexy Cloud: a Premium message is never passed to a shared computer unasked
     assert.equal(seen.filter((x) => x.yes).length, 0, 'Try again is not a yes');
     assert.deepEqual(errors, []);
     await ctx.close();
+
+    // a turn that had begun and could not be finished on Premium: the model network's no arrives as the reply,
+    // and the page shows the same ask in its place
+    const ctx3 = await b.newContext({ extraHTTPHeaders: { 'x-nexy-user': 't03' } });
+    const p3 = await ctx3.newPage();
+    const errors3 = []; p3.on('pageerror', (x) => errors3.push(x.message));
+    let sent = 0;
+    await p3.route('**/api/v1/chat', (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      if (r.request().headers()['x-nexy-shared'] === '1') return r.continue();
+      sent++;
+      return r.fulfill({ status: 200, json: { choices: [{ message: { role: 'assistant', content: 'Your Premium allowance is used up.' } }], notice: 'model-unpaid' } });
+    });
+    await p3.goto(s.base + '/');
+    await p3.locator('#input').waitFor({ timeout: 20000 });
+    await ask(p3, 'a long question');
+    const part = p3.locator('[data-premium-ask="out"]');
+    await part.waitFor({ timeout: 20000 });
+    assert.equal(await p3.locator('#thread .msg.ai .bub', { hasText: /^Your Premium allowance is used up\.$/ }).count(), 0, 'not shown as a reply');
+    await part.locator('button', { hasText: 'Continue on shared computers' }).click();
+    await p3.getByText('hello there').waitFor({ timeout: 20000 });
+    assert.equal(sent, 1);
+    assert.deepEqual(errors3, []);
+    await ctx3.close();
   } finally { await b.close(); s.p.kill(); e.srv.close(); }
 });

@@ -17,14 +17,15 @@ export function engineFailure(e: unknown, what: string): { error: string } {
 
 // The app's router refuses in plain words, OpenAI-style, and the engine passes them on inside its
 // own text: `model server 429: {"error":{"message":"…"}}` (Nexy Engine), `llama-swap 503: {…}` (the model alone).
-const KIND = { 503: "model-offline", 429: "model-limit", 403: "model-denied", 413: "model-too-long" } as const;
+// 402: a Premium turn whose allowance ran out part-way (Nexy Cloud's model network never passes it on unasked)
+const KIND = { 503: "model-offline", 429: "model-limit", 403: "model-denied", 413: "model-too-long", 402: "model-unpaid" } as const;
 export type Refusal = { code: keyof typeof KIND; message: string; result: (typeof KIND)[keyof typeof KIND] };
 
 /** The router's own sentence for a refusal (offline or busy, daily limit, code no longer valid, a message too long
  *  for where it would run), or null. */
 export function refusal(e: unknown): Refusal | null {
   const raw = String((e as any)?.message ?? e);
-  const m = /\b(403|413|429|503):\s*(\{.*)$/s.exec(raw);
+  const m = /\b(402|403|413|429|503):\s*(\{.*)$/s.exec(raw);
   if (!m) return null;
   const code = Number(m[1]) as Refusal["code"];
   let said: unknown;
