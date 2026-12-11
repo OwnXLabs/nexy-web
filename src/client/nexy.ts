@@ -40,6 +40,7 @@ import { initLanding, homeNode, did, welcome, modelState, modelReady } from "./l
 import { aboveComposer } from "./above";
 import { initAurora } from "./aurora";
 import { afterTurn, capCard, queueSkip, readUsage, unqueueSkip, usageNow, welcomeNote } from "./usage";
+import { askCard, askOf, isAsk, type Ask } from "./premium-ask";
 import { httpMsg, errText, unreachable, away } from "./http";
 import { timeoutSignal } from "./compat";
 import { inline, renderMd } from "./md";
@@ -124,6 +125,8 @@ window.fetch = async (...args: Parameters<typeof fetch>): Promise<Response> => {
 // Nexy Cloud's free messages for today are used up: never retried; the card says when they reset (this
 // device's time) and what the plans offer (usage.ts)
 class FreeCapError extends Error { constructor(msg: string, readonly resetAt = 0, readonly purchases = false) { super(msg); } }
+// Nexy Cloud will not pass a Premium member's message to a shared computer unasked (premium-ask.ts)
+class PremiumAskError extends Error { constructor(readonly why: Ask, msg: string, readonly purchases = false) { super(msg); } }
 
 // A non-2xx answer. `status` drives retries; the message is what a person reads,
 // so it never carries a bare status code.
@@ -1754,8 +1757,10 @@ async function playSharedImage(prompt: string): Promise<void> {
       body: JSON.stringify({ prompt: sharpen(prompt), size: "512x512", seed: Math.floor(Math.random() * 2_000_000_000), private: isPrivate() }),
       signal: timeoutSignal(SHARED_IMAGE_WAIT),
     });
-    const d = await r.json().catch((e) => { console.warn("[nexy] image reply unreadable", e); return {}; }) as { image_b64?: string; error?: string; note?: string };
+    const d = await r.json().catch((e) => { console.warn("[nexy] image reply unreadable", e); return {}; }) as { image_b64?: string; error?: string; note?: string; premium_ask?: unknown };
     if (d.note) { gen.fail(d.note); bub.innerHTML = esc(d.note); return; }
+    // a Premium member's picture is not made on a shared computer unasked
+    if (r.status === 429 && isAsk(d.premium_ask)) { gen.fail(d.error || "Not made"); bub.innerHTML = askCard(d.premium_ask, prompt, isPrivate(), false); return; }
     if (!r.ok || !d.image_b64) throw new Error(d.error || httpMsg(r.status));
     const src = `data:image/png;base64,${d.image_b64}`;
     const q = await imageQuality(src);
@@ -2090,6 +2095,7 @@ async function streamReply<T>(body: string, onText: (t: string) => void, onDrop:
       const j = await r.json().catch(() => ({}));
       // Nexy Cloud's free messages for today are used up: said as it is, never retried
       if (r.status === 429 && j?.free_cap) throw new FreeCapError(String(j.error ?? ""), Number(j.reset_at) || 0, j.purchases === true);
+      if (r.status === 429 && isAsk(j?.premium_ask)) throw new PremiumAskError(j.premium_ask, String(j.error ?? ""), j.purchases === true);
       throw new HttpError(r.status, String(j?.error ?? ""));
     }
     if (!(r.headers.get("content-type") ?? "").includes("text/event-stream")) return (await r.json()) as T;
@@ -2258,10 +2264,13 @@ async function playChat(text: string, priv = false): Promise<"picture" | "build"
     thread.pop();
     console.warn("[nexy] the answer failed", e);
     // Ollama killed mid-answer lost the words already shown and ended on a raw error
-    holder.querySelector(".bub")!.innerHTML = e instanceof FreeCapError ? capCard(e.resetAt, e.message, e.purchases) : unreachable(e) ? esc(away())
+    // a turn that had begun and could not be finished on Premium says so in the model network's own words
+    const ask: Ask | null = e instanceof PremiumAskError ? e.why : askOf(String((e as Error)?.message ?? ""));
+    holder.querySelector(".bub")!.innerHTML = e instanceof FreeCapError ? capCard(e.resetAt, e.message, e.purchases)
+      : ask ? askCard(ask, text, priv, e instanceof PremiumAskError ? e.purchases : !!usageNow()?.credits?.purchases) : unreachable(e) ? esc(away())
       : `${kept ? bubbleText(closeBold(kept)) : ""}<div class="feednote bad" data-interrupted="1">${kept ? "This answer stopped before it finished." : "The model on this machine did not answer."} <span class="faint">(${esc((e as Error).message)})</span> <button type="button" class="btn small" data-ask-again="${esc(text)}">Ask again</button></div>`;
     // the limit card's steps up sat under the message box on a phone until scrolled to (7 Dec 2026): show all of it
-    if (e instanceof FreeCapError) requestAnimationFrame(() => holder.scrollIntoView({ block: "end", behavior: "smooth" }));
+    if (e instanceof FreeCapError || ask) requestAnimationFrame(() => holder.scrollIntoView({ block: "end", behavior: "smooth" }));
   } finally {
     browsing?.stop();
     delete holder.dataset.pending;

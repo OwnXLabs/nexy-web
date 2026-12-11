@@ -184,3 +184,73 @@ test('Nexy Cloud on a phone: Premium one tap from the chat, Plans in the account
     await ctx.close();
   } finally { await b.close(); s.p.kill(); e.srv.close(); }
 });
+
+test('Nexy Cloud: a Premium message is never passed to a shared computer unasked', { timeout: 180000 }, async () => {
+  assert(fs.existsSync(ENTRY), 'build first: npm run build');
+  const e = await engine();
+  const s = await start({
+    NEXY_PLACE: 'cloud', NEXY_STUDIOS: 'off', NEXY_TRUST_GATE_USER: '1', NEXY_ENGINES: 'nexy-engine', NEXY_DEFAULT_ENGINE: 'nexy-engine',
+    NEXY_ENGINE_NEXY_ENGINE_URL: e.url, NEXY_ENGINE_NEXY_ENGINE_KEY: 'k', NEXY_LLM_URL: e.url, NEXY_NETWORK_MODEL: 'qwen3-1.7b',
+  });
+  const b = await chromium.launch();
+  // the gate, stood in: it refuses a chat turn with the ask until the page sends the person's yes
+  const open = async (why, purchases = true) => {
+    const ctx = await b.newContext({ extraHTTPHeaders: { 'x-nexy-user': 't02' } });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', (x) => errors.push(x.message));
+    const seen = [];
+    await page.route('**/api/v1/**', (r) => {
+      const q = r.request();
+      if (q.method() !== 'POST') return r.continue();
+      const yes = q.headers()['x-nexy-shared'] === '1';
+      seen.push({ path: new URL(q.url()).pathname, yes });
+      if (new URL(q.url()).pathname !== '/api/v1/chat' || yes) return r.continue();
+      const words = { out: 'Your Premium allowance is used up. Add more on the plans page to keep this chat private and fast.', away: "Premium can't answer right now. Try again in a moment." }[why];
+      return r.fulfill({ status: 429, json: { error: words, premium_ask: why, purchases } });
+    });
+    await page.goto(s.base + '/');
+    await page.locator('#input').waitFor({ timeout: 20000 });
+    return { page, ctx, errors, seen };
+  };
+  const ask = async (page, text) => { await page.locator('#input').fill(text); await page.locator('#input').press('Enter'); };
+  try {
+    // the allowance is used up: said, with the way to more and the choice of shared computers, and nothing sent on
+    let { page, ctx, errors, seen } = await open('out');
+    await ask(page, 'a question for premium');
+    const card = page.locator('[data-premium-ask="out"]');
+    await card.waitFor({ timeout: 20000 });
+    const words = await card.innerText();
+    assert(/Your Premium allowance is used up/.test(words) && /slower, and they are not private/.test(words), words);
+    assert(!/top up|credits|balance|fallback/i.test(words), words);
+    assert.equal(await card.locator('a', { hasText: 'Get more Premium' }).getAttribute('href'), '/_auth/plans');
+    await sleep(1200);
+    assert.equal(seen.filter((x) => x.path === '/api/v1/chat').length, 1, 'the refusal is not retried');
+    assert.equal(seen.filter((x) => x.yes).length, 0, 'no yes was sent before it was given');
+    assert.equal(e.asked.length, 0, 'nothing reached a model');
+    // the person says yes for this chat: asked again with the yes, and answered
+    await card.locator('button', { hasText: 'Continue on shared computers' }).click();
+    await page.getByText('hello there').waitFor({ timeout: 20000 });
+    assert.equal(seen.filter((x) => x.path === '/api/v1/chat').at(-1).yes, true);
+    // and the next message in the same chat carries it too, with the page's own calls for that chat
+    await ask(page, 'and one more');
+    await page.getByText('hello there').nth(1).waitFor({ timeout: 20000 });
+    const later = seen.slice(seen.findIndex((x) => x.yes));
+    assert(later.length >= 2 && later.every((x) => x.yes), JSON.stringify(later));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+
+    // Premium can't answer: try again or the shared computers; where buying is not open, the plans and no more
+    ({ page, ctx, errors, seen } = await open('away', false));
+    await ask(page, 'hello');
+    const away = page.locator('[data-premium-ask="away"]');
+    await away.waitFor({ timeout: 20000 });
+    assert.equal(await away.locator('button', { hasText: 'Try again' }).count(), 1);
+    assert.equal(await away.locator('button', { hasText: 'Continue on shared computers' }).count(), 1);
+    await away.locator('button', { hasText: 'Try again' }).click();
+    await sleep(1500);
+    assert.equal(seen.filter((x) => x.path === '/api/v1/chat').length, 2, 'asked once more');
+    assert.equal(seen.filter((x) => x.yes).length, 0, 'Try again is not a yes');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await b.close(); s.p.kill(); e.srv.close(); }
+});
