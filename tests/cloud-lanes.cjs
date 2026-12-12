@@ -278,3 +278,73 @@ test('Nexy Cloud: a Premium message is never passed to a shared computer unasked
     await ctx3.close();
   } finally { await b.close(); s.p.kill(); e.srv.close(); }
 });
+
+test('Nexy Cloud: what answers is chosen by kind (Fast or Shared), with the model named as detail', { timeout: 120000 }, async () => {
+  assert(fs.existsSync(ENTRY), 'build first: npm run build');
+  const e = await engine();
+  const s = await start({
+    NEXY_PLACE: 'cloud', NEXY_STUDIOS: 'off', NEXY_TRUST_GATE_USER: '1', NEXY_ENGINES: 'nexy-engine', NEXY_DEFAULT_ENGINE: 'nexy-engine',
+    NEXY_ENGINE_NEXY_ENGINE_URL: e.url, NEXY_ENGINE_NEXY_ENGINE_KEY: 'k', NEXY_LLM_URL: e.url, NEXY_NETWORK_MODEL: 'qwen3-1.7b',
+  });
+  const b = await chromium.launch();
+  const open = async (me, width = 1280) => {
+    const ctx = await b.newContext({ extraHTTPHeaders: { 'x-nexy-user': 't04' }, viewport: { width, height: 800 } });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', (x) => errors.push(x.message));
+    await page.route('**/_auth/me', (r) => r.fulfill({ json: me }));
+    await page.goto(s.base + '/');
+    await page.locator('#usage [data-pick]').waitFor({ timeout: 20000 });
+    return { page, ctx, errors };
+  };
+  const free = { used: 3, cap: 50, reset_at: Date.now() + 3600e3 };
+  try {
+    // a member: on Fast, the list names the model and says what each kind is; choosing Shared is theirs to do
+    let { page, ctx, errors } = await open({ free, plan: { active: true, fast: true, left: 80 }, premium: { model: 'GLM 5.3 Flash' }, credits: { balance: 0, welcome: 0, fast: false, purchases: true } });
+    const pick = page.locator('#usage [data-pick]');
+    assert.equal((await pick.innerText()).trim(), 'Fast');
+    assert.equal(await page.locator('#usage .umenu').isVisible(), false, 'the list is behind the button');
+    await pick.click();
+    if (process.env.NEXY_SHOTS) await page.screenshot({ path: path.join(process.env.NEXY_SHOTS, 'kind-member.png') });
+    const rows = page.locator('#usage .umenu .urow');
+    assert.equal(await rows.count(), 2);
+    const fast = await rows.nth(0).innerText(), shared = await rows.nth(1).innerText();
+    assert(/Fast/.test(fast) && /GLM 5\.3 Flash/.test(fast) && /private on NEAR AI/.test(fast), fast);
+    assert(/Shared/.test(shared) && /not private/.test(shared) && /slower/.test(shared), shared);
+    assert(!/fallback|credits/i.test(fast + shared), fast + shared);
+    assert.equal(await rows.nth(0).getAttribute('aria-checked'), 'true');
+    await rows.nth(1).click();
+    assert.equal((await page.locator('#usage [data-pick]').innerText()).trim(), 'Shared');
+    assert(/nc_lane=free/.test(await page.evaluate(() => document.cookie)), 'the choice is the cookie the gate reads');
+    await page.locator('#usage [data-pick]').click();
+    await page.locator('#usage .umenu .urow').nth(0).click();
+    assert.equal((await page.locator('#usage [data-pick]').innerText()).trim(), 'Fast');
+    assert(/nc_lane=premium/.test(await page.evaluate(() => document.cookie)));
+    // Escape and a press elsewhere close the list
+    await page.locator('#usage [data-pick]').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#usage .umenu').isVisible(), false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+
+    // no plan: sees what answers (Shared) and what Fast is, and cannot switch; Fast is the way to the plans
+    ({ page, ctx, errors } = await open({ free, premium: { model: 'GLM 5.3 Flash' }, credits: { balance: 0, welcome: 0, fast: false, purchases: true } }));
+    assert.equal((await page.locator('#usage [data-pick]').innerText()).trim(), 'Shared');
+    await page.locator('#usage [data-pick]').click();
+    const locked = page.locator('#usage .umenu .urow').nth(0);
+    assert(/With Premium/.test(await locked.innerText()) && /GLM 5\.3 Flash/.test(await locked.innerText()));
+    assert.equal(await locked.getAttribute('href'), '/_auth/plans');
+    assert.equal(await page.locator('#usage .umenu .urow').nth(1).getAttribute('aria-checked'), 'true');
+    assert(!/nc_lane=/.test(await page.evaluate(() => document.cookie)), 'nothing to choose, nothing set');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+
+    // a phone: the list opens above the button and stays inside the screen
+    ({ page, ctx, errors } = await open({ free, plan: { active: true, fast: true, left: 80 }, premium: { model: 'GLM 5.3 Flash' }, credits: { balance: 0, welcome: 0, fast: false, purchases: true } }, 390));
+    await page.locator('#usage [data-pick]').click();
+    if (process.env.NEXY_SHOTS) await page.screenshot({ path: path.join(process.env.NEXY_SHOTS, 'kind-phone.png') });
+    const box = await page.locator('#usage .umenu').boundingBox(), btn = await page.locator('#usage [data-pick]').boundingBox();
+    assert(box.x >= 0 && box.x + box.width <= 390 && box.y >= 0 && box.y + box.height <= btn.y, JSON.stringify({ box, btn }));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await b.close(); s.p.kill(); e.srv.close(); }
+});

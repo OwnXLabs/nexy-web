@@ -11,7 +11,9 @@ type Credits = { balance: number; welcome: number; fast: boolean; purchases: boo
 type Home = { balance: number; first: boolean };
 // a Premium plan at the paid cloud: on, and the share of it left (percent)
 type Plan = { active: boolean; left?: number };
-export type Usage = { free?: Free; credits?: Credits; home?: Home; plan?: Plan };
+// the paid lane's model, as Nexy Cloud names it (shown as detail; people choose a kind, never a model name)
+type Premium = { model: string };
+export type Usage = { free?: Free; credits?: Credits; home?: Home; plan?: Plan; premium?: Premium };
 
 // Premium or free, the account's own choice for its next messages: a cookie the gate reads with each message.
 // Choosing free only ever gives less, so nothing checks it.
@@ -71,6 +73,7 @@ export async function readUsage(): Promise<Usage | null> {
       free: j.free ? { used: n(j.free.used), cap: n(j.free.cap), reset_at: n(j.free.reset_at), signed_cap: n((j.free as { signed_cap?: unknown }).signed_cap) || undefined } : undefined,
       credits: j.credits ? { balance: n(j.credits.balance), welcome: n(j.credits.welcome), fast: j.credits.fast === true, purchases: j.credits.purchases === true } : undefined,
       plan: (() => { const p = (j as { plan?: { active?: unknown; left?: unknown; fast?: unknown } }).plan; return p?.active === true && p.fast === true ? { active: true, left: n(p.left) || undefined } : undefined; })(),
+      premium: (() => { const m = (j as { premium?: { model?: unknown } }).premium?.model; return typeof m === "string" && m && m.length <= 40 ? { model: m } : undefined; })(),
     };
     renderPill();
     return now;
@@ -92,6 +95,36 @@ function placePill(el: HTMLElement, comp: HTMLElement): void {
 }
 let placed = false;
 
+// What answers the next message, chosen by kind: "Fast" is the paid lane (its model is named as detail), "Shared"
+// the computers people share. One small button shows the kind; the list behind it says what each is. Someone
+// with no plan sees both and is on Shared; Fast is then the way to the plans.
+function kindPicker(current: "premium" | "free", member: boolean, purchases: boolean): string {
+  const fast = `${now?.premium?.model ? `${esc(now.premium.model)} · ` : ""}private on NEAR AI · no queue`;
+  const shared = "Free · slower · not private · whichever shared computer is free";
+  const row = (lane: "premium" | "free", name: string, detail: string) =>
+    `<button type="button" class="urow" role="menuitemradio" aria-checked="${current === lane}" data-lane="${lane}"><b>${name}</b><span>${detail}</span></button>`;
+  const locked = purchases
+    ? `<a class="urow" role="menuitem" href="${PLANS}" data-lane="premium"><b>Fast <i>With Premium</i></b><span>${fast}</span></a>`
+    : `<span class="urow off" role="menuitem" aria-disabled="true" data-lane="premium"><b>Fast <i>Premium is opening soon</i></b><span>${fast}</span></span>`;
+  return `<span class="umodel"><button type="button" class="upick" data-pick aria-haspopup="menu" aria-expanded="false" title="What answers your messages">${current === "premium" ? "Fast" : "Shared"}</button>`
+    + `<span class="umenu" role="menu" hidden>${member ? row("premium", "Fast", fast) : locked}${row("free", "Shared", shared)}</span></span>`;
+}
+function wirePicker(el: HTMLElement, member: boolean): void {
+  const pick = el.querySelector<HTMLButtonElement>("[data-pick]"), menu = el.querySelector<HTMLElement>(".umenu");
+  if (!pick || !menu) return;
+  const close = () => { menu.hidden = true; pick.setAttribute("aria-expanded", "false"); };
+  pick.onclick = (e) => {
+    e.stopPropagation();
+    menu.hidden = !menu.hidden;
+    pick.setAttribute("aria-expanded", String(!menu.hidden));
+    if (!menu.hidden) {
+      addEventListener("click", close, { once: true });
+      addEventListener("keydown", (k) => { if (k.key === "Escape") close(); }, { once: true });
+    }
+  };
+  if (member) menu.querySelectorAll<HTMLButtonElement>("button.urow").forEach((b) => { b.onclick = () => chooseLane(b.dataset.lane === "free" ? "free" : "premium"); });
+}
+
 // the plan line: which lane the next message goes to, and what is left
 function renderPill(): void {
   const comp = document.querySelector<HTMLElement>(".composer");
@@ -110,7 +143,7 @@ function renderPill(): void {
   const some = (b: number) => (Math.floor(b * 100) / 100).toFixed(2);
   let text: string, tone = "", paying = fastNow(now);
   if (now.plan?.active) {
-    // a Premium account picks its lane here, as a model is picked elsewhere
+    // a Premium account picks what answers here, by kind
     const free = laneChoice() === "free";
     // on the free side, an account whose GPU credits pay for home-network answers (from the first message, or
     // once the day's free ones are used) sees those credits, not a free count that does not move (7 Dec 2026)
@@ -120,8 +153,8 @@ function renderPill(): void {
       : `NEAR AI private inference${now.plan.left ? ` · ${now.plan.left}% of your plan left` : ""}`;
     el.dataset.tone = "";
     el.dataset.lane = free ? "free" : "premium";
-    el.innerHTML = `<span class="ulanes" role="group" aria-label="Where your messages are answered"><button type="button" class="ulane" data-lane="premium" aria-pressed="${!free}">Premium</button><button type="button" class="ulane" data-lane="free" aria-pressed="${free}">Free</button></span><span class="ut">${what}</span><a class="ulink" href="${USAGE}">Usage &rarr;</a>`;
-    el.querySelectorAll<HTMLButtonElement>(".ulane").forEach((b) => { b.onclick = () => chooseLane(b.dataset.lane === "free" ? "free" : "premium"); });
+    el.innerHTML = `${kindPicker(free ? "free" : "premium", true, true)}<span class="ut">${what}</span><a class="ulink" href="${USAGE}">Usage &rarr;</a>`;
+    wirePicker(el, true);
     return;
   }
   delete el.dataset.lane;
@@ -138,7 +171,10 @@ function renderPill(): void {
   } else return;
   el.dataset.tone = tone;
   const more = paying ? 0 : signInGives();
-  el.innerHTML = `<span class="ut">${text}</span><a class="ulink" href="${paying ? USAGE : more ? SIGN_IN : PLANS}">${paying ? "Usage" : more ? `Sign in for ${more} a day` : "Go Premium"} &rarr;</a>`;
+  // someone with no plan sees what answers them too, and cannot change it here
+  const pick = fastNow(now) ? "" : kindPicker("free", false, !!c?.purchases);
+  el.innerHTML = `${pick}<span class="ut">${text}</span><a class="ulink" href="${paying ? USAGE : more ? SIGN_IN : PLANS}">${paying ? "Usage" : more ? `Sign in for ${more} a day` : "Go Premium"} &rarr;</a>`;
+  wirePicker(el, false);
 }
 
 // One-time welcome: the credits that came with the account, and what they do
