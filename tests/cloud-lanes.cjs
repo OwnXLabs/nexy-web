@@ -239,6 +239,19 @@ test('Nexy Cloud: a Premium message is never passed to a shared computer unasked
     assert.deepEqual(errors, []);
     await ctx.close();
 
+    // NEAR busy, part-way through a turn: said in those words, with Try again and the shared computers
+    ({ page, ctx, errors, seen } = await open('out'));
+    await page.route('**/api/v1/chat', (r) => r.request().method() !== 'POST' ? r.continue()
+      : r.fulfill({ status: 200, json: { choices: [{ message: { role: 'assistant', content: "NEAR's private servers are busy right now. Try again in a moment." } }], notice: 'model-offline' } }));
+    await ask(page, 'busy?');
+    const busy = page.locator('[data-premium-ask="busy"]');
+    await busy.waitFor({ timeout: 20000 });
+    assert(/NEAR's private servers are busy right now/.test(await busy.innerText()));
+    assert.equal(await busy.locator('button', { hasText: 'Try again' }).count(), 1);
+    assert.equal(await busy.locator('button', { hasText: 'Continue on shared computers' }).count(), 1);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+
     // Premium can't answer: try again or the shared computers; where buying is not open, the plans and no more
     ({ page, ctx, errors, seen } = await open('away', false));
     await ask(page, 'hello');

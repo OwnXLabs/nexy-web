@@ -5,8 +5,8 @@
 import { currentChatId } from "./shell";
 import { PLANS } from "./usage";
 
-export type Ask = "out" | "away" | "picture";
-export const isAsk = (v: unknown): v is Ask => v === "out" || v === "away" || v === "picture";
+export type Ask = "out" | "away" | "busy" | "picture";
+export const isAsk = (v: unknown): v is Ask => v === "out" || v === "away" || v === "busy" || v === "picture";
 
 const KEY = "nexy.shared.chats";
 const chats = (): string[] => {
@@ -22,7 +22,8 @@ export function allowShared(): void {
 
 // the refusal as the model network words it when a turn that had begun could not be finished on Premium
 export function askOf(message: string): Ask | null {
-  return /Premium allowance is used up/.test(message) ? "out" : /Premium can't answer right now/.test(message) ? "away" : null;
+  return /Premium allowance is used up/.test(message) ? "out" : /private servers are busy right now/.test(message) ? "busy"
+    : /Premium can't answer right now/.test(message) ? "away" : null;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
@@ -31,7 +32,8 @@ const SHARED = "Shared computers are slower, and they are not private.";
 // The card in place of the answer; `said` is what the person asked, for the buttons that ask it again.
 // An ultra-private chat is never offered the shared computers.
 export function askCard(why: Ask, said: string, priv: boolean, purchases: boolean): string {
-  const head = why === "out" ? "Your Premium allowance is used up." : why === "away" ? "Premium can't answer right now." : "Pictures are made on shared computers for now.";
+  const head = why === "out" ? "Your Premium allowance is used up." : why === "busy" ? "NEAR's private servers are busy right now."
+    : why === "away" ? "Premium can't answer right now." : "Pictures are made on shared computers for now.";
   const top = purchases ? `<a class="btn small primary" href="${PLANS}">Get more Premium</a>` : `<a class="btn small" href="${PLANS}">See plans</a>`;
   const again = `<button type="button" class="btn small" data-ask-again="${esc(said)}">Try again</button>`;
   const go = (label: string) => `<button type="button" class="btn small" data-ask-again="${esc(said)}" data-shared-go>${esc(label)}</button>`;
@@ -40,7 +42,7 @@ export function askCard(why: Ask, said: string, priv: boolean, purchases: boolea
       : `${why === "out" ? "Get more to go on." : "Try again in a moment."} An ultra-private chat never uses shared computers.`)
     : why === "picture" ? "They are not private: the words for your picture go to a computer someone shares with Nexy Cloud."
     : `${why === "out" ? "Get more to keep this chat private and fast." : "Try again in a moment."} Or continue on shared computers for this chat. ${SHARED}`;
-  const acts = (why === "out" ? top : why === "away" ? again : "")
+  const acts = (why === "out" ? top : why === "away" || why === "busy" ? again : "")
     + (priv ? "" : go(why === "picture" ? "Make it there" : "Continue on shared computers"));
   return `<div class="feednote ucap" data-premium-ask="${why}"><b>${esc(head)}</b><p>${esc(body)}</p>${acts ? `<div class="uacts">${acts}</div>` : ""}</div>`;
 }
