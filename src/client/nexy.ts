@@ -39,8 +39,8 @@ import { initSettings, notify, openSettings, prefs } from "./settings";
 import { initLanding, homeNode, did, welcome, modelState, modelReady } from "./landing";
 import { aboveComposer } from "./above";
 import { initAurora } from "./aurora";
-import { afterTurn, capCard, queueSkip, readUsage, unqueueSkip, usageNow, welcomeNote } from "./usage";
-import { askCard, askOf, isAsk, type Ask } from "./premium-ask";
+import { afterTurn, capCard, laneChoice, queueSkip, readUsage, unqueueSkip, usageNow, welcomeNote } from "./usage";
+import { askCard, askOf, isAsk, sharedOk, type Ask } from "./premium-ask";
 import { httpMsg, errText, unreachable, away } from "./http";
 import { timeoutSignal } from "./compat";
 import { inline, renderMd } from "./md";
@@ -1742,10 +1742,14 @@ function notOffered(what: "asked_build" | "asked_image" | "asked_music" | "asked
 const SHARED_IMAGE_WAIT = 450_000;
 async function playSharedImage(prompt: string): Promise<void> {
   const { push, generating } = captureWork();
-  const On = imagesOn[0].toUpperCase() + imagesOn.slice(1);
-  const holder = push("ai", `Making the image on ${esc(imagesOn)}… ${inCloud ? "this takes about half a minute" : "this can take a few minutes"}.`);
+  // a Premium member's picture is made privately on NEAR AI, at the plan's size (Nexy Cloud decides; this only says so)
+  const premium = inCloud && !!usageNow()?.plan?.active && laneChoice() === "premium" && !sharedOk();
+  const where = premium ? "NEAR AI, privately" : imagesOn;
+  const On = premium ? "NEAR AI" : imagesOn[0].toUpperCase() + imagesOn.slice(1);
+  const size = premium ? 1024 : 512;
+  const holder = push("ai", premium ? "Making the image privately on NEAR AI…" : `Making the image on ${esc(imagesOn)}… ${inCloud ? "this takes about half a minute" : "this can take a few minutes"}.`);
   // about 195 s there, until this computer has measured it; the app's router waits up to 420 s
-  const est = measured("image", inCloud ? 30_000 : 195_000);
+  const est = measured(premium ? "pimage" : "image", premium ? 5_000 : inCloud ? 30_000 : 195_000);
   status(holder, "Painting…", est);
   const gen = generating(prompt.slice(0, 60), "image", `${On} is painting it`, est);
   holder.classList.add("working");
@@ -1754,7 +1758,7 @@ async function playSharedImage(prompt: string): Promise<void> {
     const paintStart = Date.now();
     const r = await fetch("/api/v1/image", {
       method: "POST", headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ prompt: sharpen(prompt), size: "512x512", seed: Math.floor(Math.random() * 2_000_000_000), private: isPrivate() }),
+      body: JSON.stringify({ prompt: sharpen(prompt), size: `${size}x${size}`, seed: Math.floor(Math.random() * 2_000_000_000), private: isPrivate() }),
       signal: timeoutSignal(SHARED_IMAGE_WAIT),
     });
     const d = await r.json().catch((e) => { console.warn("[nexy] image reply unreadable", e); return {}; }) as { image_b64?: string; error?: string; note?: string; premium_ask?: unknown };
@@ -1765,8 +1769,8 @@ async function playSharedImage(prompt: string): Promise<void> {
     const src = `data:image/png;base64,${d.image_b64}`;
     const q = await imageQuality(src);
     if (q) bub.innerHTML = `${esc(On)} returned an image, but it is ${q}. It is ${ON_RIGHT} as it came back; ask again to try once more.`;
-    else { push("ai", `Done. It is ${ON_RIGHT}, made on ${esc(imagesOn)}. Want variations, or a crop for social?`); noteMs("image", Date.now() - paintStart); }
-    gen.replaceWith(imageArtifact({ id: `gen:image:${Date.now()}`, title: `${shortTitle(prompt, "Image")}.png`, src, meta: `${imagesOn} · 512×512` }));
+    else { push("ai", `Done. It is ${ON_RIGHT}, made on ${esc(where)}. Want variations, or a crop for social?`); noteMs(premium ? "pimage" : "image", Date.now() - paintStart); }
+    gen.replaceWith(imageArtifact({ id: `gen:image:${Date.now()}`, title: `${shortTitle(prompt, "Image")}.png`, src, meta: `${premium ? "Premium" : imagesOn} · ${size}×${size}` }));
     if (!q) { turnState().imageNext = true; turnState().lastImage = prompt; }
   } catch (e) {
     if ((e as Error)?.name === "AbortError") e = new Error(`${On} was still working after ${clock(SHARED_IMAGE_WAIT)}`);
@@ -2286,7 +2290,7 @@ const queue: { text: string; el: HTMLElement; skel?: HTMLElement; send: () => Pr
 
 // How long work takes on this machine, from what it actually took here.
 const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : 0);
-const measured = (kind: "image" | "chat", fallback: number) => {
+const measured = (kind: "image" | "pimage" | "chat", fallback: number) => {
   try { return median(JSON.parse(localStorage.getItem(`nexy.eta.${kind}`) ?? "[]")) || fallback; } catch { return fallback; }
 };
 function typicalMs(kind: "site" | "diagram" | "image" | "chat"): number {
@@ -2298,7 +2302,7 @@ function typicalMs(kind: "site" | "diagram" | "image" | "chat"): number {
 }
 // how long one image may take before it counts as failed: the usual time twice over, and at least a minute more
 const imageLimit = (est: number): number => Math.max(est * 2, est + 60_000);
-function noteMs(kind: "image" | "chat", ms: number): void {
+function noteMs(kind: "image" | "pimage" | "chat", ms: number): void {
   try { const k = `nexy.eta.${kind}`, xs = JSON.parse(localStorage.getItem(k) ?? "[]"); xs.unshift(ms); localStorage.setItem(k, JSON.stringify(xs.slice(0, 10))); } catch { /* storage off: the default stands */ }
 }
 const kindOf = (text: string): "site" | "diagram" | "image" | "chat" => {
