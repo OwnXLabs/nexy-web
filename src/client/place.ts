@@ -29,9 +29,10 @@ export const hasApp = (id: string): boolean => apps.has(id) || (id === "build" &
 // speech on this computer (the desktop app) or Own Voice on an Own1: same calls, different home
 export const localVoice = root?.dataset.voice === "local";
 export const voiceApi = (op: "stt" | "tts" | "voices"): string => (localVoice ? `/api/v1/voice/${op}` : `/api/apps/voice/api/${op}`);
-// Nexy Cloud is "Coming soon" (setup and Home): never offered as a place to do something today
+// Nexy Cloud is "Coming soon" (setup and Home): never offered as a place to do something today.
+// In Nexy Cloud no word of GPUs or an Own1: a paying member read it as where their work ran
 export const notHereYet = (what: string): string => inCloud
-  ? `${what} isn't in Nexy Cloud yet: it needs a GPU server, and Nexy Cloud has none so far. It works today on an Own1.`
+  ? `${what} isn't available in Nexy Cloud yet.`
   : `${what} isn't in Nexy on this computer yet; it's coming in an update. It works today on an Own1.`;
 // Images on a computer are switched on in Nexy Home, where its hardware can run them. The page
 // can't tell whether it can, so the wording covers both.

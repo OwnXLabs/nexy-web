@@ -210,7 +210,7 @@ test('with building off the page answers the ask itself and tells the gate by na
     assert.doesNotMatch(await page.locator('html').getAttribute('data-apps') || '', /\bbuilder\b/);
     await page.locator('#input').fill('Build me a landing page for a coffee shop');
     await page.locator('#input').press('Enter');
-    await page.getByText(/Building websites and apps isn't in Nexy Cloud yet/).waitFor({ timeout: 15000 });
+    await page.getByText(/Building websites and apps isn't available in Nexy Cloud yet\./).waitFor({ timeout: 15000 });
     await sleep(300);
     assert.deepEqual(told, [{ e: 'asked_build', p: 'chat' }]);
     const r = await fetch(s.base + '/api/v1/build', { method: 'POST', headers: as('u01'), body: JSON.stringify({ brief: 'a page' }) });

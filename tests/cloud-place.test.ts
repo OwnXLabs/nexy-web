@@ -14,7 +14,8 @@ test("in Nexy Cloud the page names Nexy Cloud, never this computer or Nexy Home"
   for (const s of [place.notHereYet("Making music"), place.imagesOff()]) {
     assert.match(s, /Nexy Cloud/);
     assert.doesNotMatch(s, /this computer|Nexy Home|Mac|PC/);
-    assert.match(s, /It works today on an Own1\.$/);
+    assert.match(s, /isn't available in Nexy Cloud yet\.$/);
+    assert.doesNotMatch(s, /Own ?1|GPU/);
   }
 });
 
@@ -22,4 +23,9 @@ test("Nexy says it is Nexy Cloud's", () => {
   assert.equal(IDENTITY, "I'm Nexy, the agent that works across everything in Nexy Cloud.");
   const g = guardIdentity("I am running on Qwen3 under the hood.");
   assert.equal(g.reply, IDENTITY);
+});
+
+test("a diagram in Nexy Cloud: said plainly, no other place named", () => {
+  assert.equal(place.hasStudio("build"), false);
+  assert.equal(place.notHereYet("Drawing diagrams"), "Drawing diagrams isn't available in Nexy Cloud yet.");
 });

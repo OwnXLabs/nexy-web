@@ -127,9 +127,9 @@ test('a ticket header counts only behind the trusted gate; with no address pictu
     const told = []; page.on('request', (r) => { if (new URL(r.url()).pathname === '/_auth/ux') told.push(JSON.parse(r.postData() || '{}')); });
     assert.doesNotMatch(await page.locator('html').getAttribute('data-apps') || '', /\bimages\b/);
     await say(page, 'make an image of a lighthouse at dusk');
-    await page.getByText(/Making images isn't in Nexy Cloud yet/).waitFor({ timeout: 15000 });
+    await page.getByText(/Making images isn't available in Nexy Cloud yet\./).waitFor({ timeout: 15000 });
     await say(page, 'build me a landing page for a coffee shop');
-    await page.getByText(/Building websites and apps isn't in Nexy Cloud yet/).waitFor({ timeout: 15000 });
+    await page.getByText(/Building websites and apps isn't available in Nexy Cloud yet\./).waitFor({ timeout: 15000 });
     await sleep(300);
     assert.deepEqual(told, [{ e: 'asked_image', p: 'chat' }, { e: 'asked_build', p: 'chat' }], 'the gate is told what was asked for and not offered: names only');
     await ctx.close();
