@@ -33,7 +33,7 @@ function engine() {
         return res.end(JSON.stringify({ data: html == null ? [] : [{ role: 'tool', tool_name: 'write_file', content: JSON.stringify({ args: { path: 'index.html', content: html }, result: 'wrote index.html' }) }] }));
       }
       if (req.url === '/p/builder/v1/chat/completions') {
-        s.asks.push({ user: req.headers['x-nexy-user'], ticket: req.headers['x-nexy-ticket'] || null, session: req.headers['x-session-id'], model: JSON.parse(body).upstream_model || null });
+        s.asks.push({ user: req.headers['x-nexy-user'], ticket: req.headers['x-nexy-ticket'] || null, session: req.headers['x-session-id'], model: JSON.parse(body).upstream_model || null, prompt: String(JSON.parse(body).messages?.[0]?.content || '') });
         s.sessions.set(req.headers['x-session-id'], s.page || PAGE);
         res.writeHead(200, { 'content-type': 'text/event-stream' });
         await sleep(s.delay);
@@ -93,6 +93,40 @@ test('a build on Nexy Cloud runs in the asking account\'s own engine with the ga
     assert.deepEqual(errors, []);
     await ctx.close();
   } finally { s.stop(); }
+});
+
+const DIAGRAM = '<!doctype html><html><head><title>Elephant life</title></head><body><h1>The life of an elephant</h1><svg viewBox="0 0 600 120" width="100%"><rect x="10" y="30" width="160" height="60" fill="#dfe"/><text x="30" y="65">Calf</text><line x1="170" y1="60" x2="220" y2="60" stroke="#333"/><rect x="220" y="30" width="160" height="60" fill="#dfe"/><text x="240" y="65">Juvenile elephant</text><line x1="380" y1="60" x2="430" y2="60" stroke="#333"/><rect x="430" y="30" width="160" height="60" fill="#dfe"/><text x="450" y="65">Adult</text></svg><p>Read left to right.</p></body></html>';
+
+test('a diagram on Nexy Cloud is drawn by the builder as one page, asked for as a diagram, and never refused with another place named', { timeout: 120000 }, async () => {
+  const s = await start({ NEXY_BUILDS: '1', NEXY_ENGINE_NEXY_ENGINE_URL: e.url + '/p/nexy' });
+  try {
+    const ctx = await b.newContext({ extraHTTPHeaders: { 'x-nexy-user': 'u01', 'x-nexy-ticket': TICKET } });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', (x) => errors.push(x.message));
+    const told = []; page.on('request', (r) => { if (new URL(r.url()).pathname === '/_auth/ux') told.push(r.postData()); });
+    await page.goto(s.base + '/');
+    await page.locator('#input').waitFor({ timeout: 20000 });
+    e.asks = []; e.page = DIAGRAM;
+    await page.locator('#input').fill('design a diagram of elephant life');
+    await page.locator('#input').press('Enter');
+    await page.getByText(/Drawn on Nexy Cloud in \d+s/).waitFor({ timeout: 60000 });
+    assert.equal(e.asks.length, 1, 'one ask of the builder');
+    assert.match(e.asks[0].prompt, /^design a diagram of elephant life\./);
+    assert.match(e.asks[0].prompt, /ONE diagram[\s\S]*inline <svg>/, 'asked for as a drawing');
+    assert.doesNotMatch(e.asks[0].prompt, /testimonials|\[Your address\]/, 'not as a website');
+    assert.deepEqual([e.asks[0].user, e.asks[0].ticket], ['u01', TICKET]);
+    const all = (await page.locator('#thread .msg.ai .bub').allInnerTexts()).join('\n');
+    assert.doesNotMatch(all, /isn't available|this computer|Own ?1|GPU|undefined/i, all);
+    assert.deepEqual(told, [], 'nothing was "asked and not offered"');
+    assert.deepEqual(errors, []);
+    // a page with no drawing in it is not passed off as a diagram: shown as paid for, and said plainly
+    e.asks = []; e.page = undefined;
+    await page.locator('#input').fill('draw a flowchart of how coffee is made');
+    await page.locator('#input').press('Enter');
+    await page.getByText(/it may not work fully: it drew no diagram with labels/).waitFor({ timeout: 60000 });
+    assert.equal(e.asks.length, 1, 'tried once: the plan paid for it');
+    await ctx.close();
+  } finally { e.page = undefined; s.stop(); }
 });
 
 test('a paid build is tried once: a version that does not pass is shown and said plainly, not built again', { timeout: 120000 }, async () => {

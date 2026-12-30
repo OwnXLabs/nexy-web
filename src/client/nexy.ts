@@ -27,7 +27,7 @@ import { takeoverAsk } from "./takeover";
 import { pickedFor, clearPick, renderedFor, plainPart, type Picked } from "./pick";
 import { initPrivate, guard, conversation as privateConversation, isPrivate, privateConversationId, noteEphemeralDoc, setPrivate } from "./private";
 import { matchSocial, playSocial } from "./social";
-import { buildsHere, hasApp, hasStudio, here, inCloud, isBeta, notHereYet, siteHost, imagesOff, imagesOn, onGuestCode, sharedImages, sharedOn, TEXT_ONLY } from "./place";
+import { buildsHere, diagramsHere, hasApp, hasStudio, here, inCloud, isBeta, notHereYet, siteHost, imagesOff, imagesOn, onGuestCode, sharedImages, sharedOn, TEXT_ONLY } from "./place";
 import { renderGate } from "./build-gate";
 import { caps, gameBrief, buildKind, taskOf, verdictFor, gateCard, warnsFor, WARN_NOTE, THIN } from "./capability";
 import { initShell, chatRows, wireChatRows, chatDrop, noteUserMessage, projectChanged, onReply, newChat, saveChat, flushChat, restoreChats, refreshChats, exampleRows, wireExamples, viewingExample, currentExample, nameChat, chatThread, chatHistory, chatProject, setChatProject, chatReady, chatDeleted, currentChatId, engineSlot, chatLastBuild, setChatLastBuild, type ExampleOpen } from "./shell";
@@ -1082,14 +1082,16 @@ function followBuild(id: string, onStep: (text: string) => void): Promise<LocalE
 }
 
 type Again = { error: string } | undefined;
-async function playLocalMake(brief: string, again?: Again): Promise<void> {
+async function playLocalMake(brief: string, again?: Again, deliverable: "web_app" | "diagram" = "web_app"): Promise<void> {
   const { push, generating, saveChat, noteBuild } = captureWork();
-  noteBuild({ brief, deliverable: "web_app", outcome: "running" });
-  const game = gameBrief(brief);
+  noteBuild({ brief, deliverable, outcome: "running" });
+  const diagram = deliverable === "diagram";
+  const game = !diagram && gameBrief(brief);
   const holder = push("ai", again
-    ? (again.error ? "Building it again on this computer, and fixing the error it hit…" : "Building it again on this computer…")
-    : (inCloud ? "Building that now. It will open when it is ready." : "Building that on this computer, not in a datacentre. It will open when it is ready."));
-  const gen = generating(titleFor(brief), game ? "game" : "html", "Writing it on this computer", LOCAL_BUILD_MS);
+    ? (diagram ? "Drawing it again…" : again.error ? "Building it again on this computer, and fixing the error it hit…" : "Building it again on this computer…")
+    : (diagram ? "Drawing that now. It will open when it is ready."
+      : inCloud ? "Building that now. It will open when it is ready." : "Building that on this computer, not in a datacentre. It will open when it is ready."));
+  const gen = generating(titleFor(brief), game ? "game" : "html", diagram ? "Drawing it" : "Writing it on this computer", LOCAL_BUILD_MS);
   status(holder, "Starting…", LOCAL_BUILD_MS);
   const t0 = Date.now();
   // idle: the last version ran cleanly but did not work (no words, a blank or still game)
@@ -1102,7 +1104,7 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
       let started: { id?: string; error?: string };
       try {
         started = await patient(() => api<{ id?: string; error?: string }>("/api/v1/build", {
-          method: "POST", body: JSON.stringify({ brief, fix }),
+          method: "POST", body: JSON.stringify({ brief, fix, ...(diagram ? { kind: "diagram" } : {}) }),
         }), retrying(holder, gen));
       } catch (e) {
         // the site's own answer (building comes with a plan, one build at a time, too many in an hour): its words, no second try
@@ -1113,7 +1115,7 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
       if (!started.id) throw new Error(started.error ?? "the builder did not start");
       buildId = `build:local-${started.id}`;
       const r = await followBuild(started.id, (t) => { status(holder, `${t}…`); gen.live(t); });
-      const failed = (error: string) => logBuildFailure({ build: buildId, kind: game ? "game" : "web_app", brief, ms: Date.now() - t0, error, builder: "engine" });
+      const failed = (error: string) => logBuildFailure({ build: buildId, kind: game ? "game" : deliverable, brief, ms: Date.now() - t0, error, builder: "engine" });
       // the model server refused (offline, daily limit, code expired): its words, no second try
       if (r.type === "failed" && r.refused) { why = r.error; refused = true; failed(r.error); break; }
       // paid for already: on Nexy Cloud a version that did not pass a check is shown, said plainly, not thrown away
@@ -1122,7 +1124,7 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
         const made = { title: (title || titleFor(brief)).replace(/\s+/g, " ").trim().slice(0, 48) || "Your build", meta: `Built on ${here}`, html };
         const output = game ? gameArtifact(made) : htmlArtifact({ ...made, url: siteHost });
         output.id = buildId;
-        noteBuild({ brief, deliverable: "web_app", id: buildId, outcome: "done" });
+        noteBuild({ brief, deliverable, id: buildId, outcome: "done" });
         gen.replaceWith(output);
         // a page that wants live data from another site: said as what it means, since no change to the page fixes it
         const live = /outside the page/.test(reason) ? " Pages built here can load live data only from a few public price feeds (Binance, Coinbase, CoinGecko), so that part stays empty." : "";
@@ -1134,16 +1136,17 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
       if (r.type === "failed") { why = r.error; checked ||= r.check; idle = false; fix = r.check ? r.error : ""; failed(r.error); continue; }
       status(holder, "Running it to check it works…");
       gen.live("Running it to check it works");
-      const g = await renderGate(r.html, buildKind(brief));
+      // a diagram has few words of its own: judged as a small app, not on a website's text
+      const g = await renderGate(r.html, diagram ? "app" : buildKind(brief));
       if (!g.ok && inCloud) { showAnyway(r.html, r.title, g.why); return; }
       if (!g.ok) { why = fix = g.why; checked = true; idle = !!g.idle; failed(g.why); continue; }
       const secs = Math.round((Date.now() - t0) / 1000);
       const made = { title: (r.title || titleFor(brief)).replace(/\s+/g, " ").trim().slice(0, 48) || "Your build", meta: `Built on ${here} · ${secs}s`, html: r.html };
       const output = game ? gameArtifact(made) : htmlArtifact({ ...made, url: siteHost });
       output.id = buildId;
-      noteBuild({ brief, deliverable: "web_app", id: buildId, outcome: "done" });
+      noteBuild({ brief, deliverable, id: buildId, outcome: "done" });
       gen.replaceWith(output);
-      push("ai", g.thin ? esc(THIN) : `Done. It is ${ON_RIGHT} and it runs. Built on ${here} in ${secs}s.`);
+      push("ai", g.thin ? esc(THIN) : diagram ? `Done. It is ${ON_RIGHT}. Drawn on ${here} in ${secs}s.` : `Done. It is ${ON_RIGHT} and it runs. Built on ${here} in ${secs}s.`);
       window.dispatchEvent(new CustomEvent("nexy:files-changed"));
       saveChat();
       return;
@@ -1151,7 +1154,7 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
     throw new Error(why || "the build did not finish");
   } catch (e) {
     const detail = plainError(errText(e));
-    noteBuild({ brief, deliverable: "web_app", ...(buildId ? { id: buildId } : {}), outcome: "failed", error: (why || detail).slice(0, ERROR_MAX) });
+    noteBuild({ brief, deliverable, ...(buildId ? { id: buildId } : {}), outcome: "failed", error: (why || detail).slice(0, ERROR_MAX) });
     // the site's own no (a plan, a limit, signed out): its sentence alone, with nothing to press that would only
     // repeat it, the way on where there is one, and no "did not work" pane over the chat (7 Dec 2026)
     if (refused) {
@@ -1165,7 +1168,7 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
       : checked
       ? "I could not build that well enough to show you. I tried twice and neither version passed my checks, so I kept them back. Try again, or describe it a little differently."
       : `I could not build that: the builder on ${here} did not finish. It usually works on a second try.`,
-      detail, () => void playLocalMake(brief, again));
+      detail, () => void playLocalMake(brief, again, deliverable));
   } finally {
     settle(holder);
   }
@@ -1173,7 +1176,7 @@ async function playLocalMake(brief: string, again?: Again): Promise<void> {
 
 // again: a rebuild of the chat's last build, with the error it hit (empty when it ran)
 async function playMake(brief: string, deliverable: "web_app" | "diagram" = "web_app", mode?: "phaser", again?: Again): Promise<void> {
-  if (buildsHere && deliverable === "web_app") return playLocalMake(brief, again);
+  if (buildsHere && (deliverable === "web_app" || !hasStudio("build"))) return playLocalMake(brief, again, deliverable);
   const { push, generating, saveChat, noteBuild } = captureWork();
   noteBuild({ brief, deliverable, outcome: "running" });
   const holder = push(
@@ -2807,7 +2810,7 @@ async function send(text: string, shown?: HTMLElement): Promise<void> {
     } else if (intent.kind === "imageWhat") {
       push("ai", esc(IMAGE_WHAT));
       localTurn.imageNext = true;
-    } else if (intent.kind === "make" && !(intent.deliverable === "diagram" ? hasStudio("build") : hasApp("build"))) {
+    } else if (intent.kind === "make" && !(intent.deliverable === "diagram" ? diagramsHere : hasApp("build"))) {
       notOffered("asked_build");
       push("ai", esc(notHereYet(intent.deliverable === "diagram" ? "Drawing diagrams" : "Building websites and apps")));
     } else if (intent.kind === "build" && !hasApp("startup")) {

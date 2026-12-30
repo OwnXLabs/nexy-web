@@ -26,6 +26,8 @@ export const hasStudio = (id: string): boolean => apps.has(id);
 // building pages: the Own Build studio, or on a computer the engine's builder
 export const buildsHere = !onOwn1 && apps.has("builder");
 export const hasApp = (id: string): boolean => apps.has(id) || (id === "build" && buildsHere);
+// diagrams: the Own Build studio, or on Nexy Cloud the builder (as a drawing on one page)
+export const diagramsHere = apps.has("build") || (inCloud && buildsHere);
 // speech on this computer (the desktop app) or Own Voice on an Own1: same calls, different home
 export const localVoice = root?.dataset.voice === "local";
 export const voiceApi = (op: "stt" | "tts" | "voices"): string => (localVoice ? `/api/v1/voice/${op}` : `/api/apps/voice/api/${op}`);

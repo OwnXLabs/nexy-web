@@ -68,3 +68,16 @@ test("a built page may ask the listed price feeds and nothing else; the builder 
   assert.match(promptFor("a btc chart"), /api\.binance\.com\/api\/v3\/klines/);
 });
 
+
+test("a diagram is asked for as one drawing, and a page with no labelled drawing is turned back", () => {
+  const p = promptFor("design a diagram of elephant life", "", true);
+  assert.match(p, /^design a diagram of elephant life\.\nDraw it as ONE diagram/);
+  assert.match(p, /Save it as index\.html\.$/);
+  assert.doesNotMatch(p, /testimonials|market prices|start screen/);
+  assert.match(promptFor("a flowchart of making tea", "it drew no diagram with labels", true), /did not pass a check: it drew no diagram with labels/);
+  const svg = '<svg viewBox="0 0 10 10"><rect/><text>Elephant calf</text></svg>';
+  assert.equal(checkPage(page(`<h1>Elephant life</h1>${svg}`.repeat(3)), "design a diagram of elephant life", true), "");
+  assert.match(checkPage(page("<h1>Elephant life</h1><p>Calf, juvenile, adult.</p>".repeat(4)), "design a diagram of elephant life", true), /drew no diagram/);
+  assert.match(checkPage(page('<h1>Elephant life</h1><svg><rect/></svg>'.repeat(4)), "design a diagram of elephant life", true), /drew no diagram/);
+  assert.equal(checkPage(page("<h1>Elephant life</h1><p>Calf, juvenile, adult.</p>".repeat(4)), "design a diagram of elephant life"), "", "a website is not asked for a drawing");
+});

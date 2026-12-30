@@ -89,8 +89,9 @@ export function outsideLoads(html: string): string[] {
 }
 
 // why the page cannot be shown, or "" when it can
-export function checkPage(html: string, brief: string): string {
+export function checkPage(html: string, brief: string, diagram = false): string {
   if (html.length < 200 || !/<(?:body|div|main|section|canvas|svg|h1)\b/i.test(html)) return "it wrote no page";
+  if (diagram && !/<svg\b[\s\S]*<(?:text|foreignObject)\b/i.test(html)) return "it drew no diagram with labels";
   if (html.length > MAX_PAGE) return "the page is too large";
   const out = OUTSIDE.exec(html);
   if (out) return `it loads something from outside the page (${(out[1] ?? out[2] ?? out[3]).slice(0, 60)})`;
@@ -134,8 +135,23 @@ export const GAME_GUIDE = [
   "- Do not plan it out at length first: write the file straight away in one write_file call.",
 ];
 
-export function promptFor(brief: string, fix = ""): string {
+// A diagram is one drawing with words on it, not a website
+export const DIAGRAM_GUIDE = [
+  "Draw it as ONE diagram on one page: an inline <svg> with a viewBox, as wide as the window, that holds labelled boxes or stages joined by arrows or lines. A title above it and one line under it on how to read it.",
+  "Every label is real wording about the subject in <text>, large enough to read on a phone. No two labels overlap, none runs out of its box or off the edge: keep labels short and give the drawing room.",
+  "Use well-known facts about the subject only. No invented numbers, dates or names, no placeholder text.",
+  "No pictures, fonts, scripts or libraries from outside the page.",
+  "Keep the whole file under 300 lines. Do not plan it out at length first: write the file straight away in one write_file call.",
+];
+
+export function promptFor(brief: string, fix = "", diagram = false): string {
   const n = names(brief);
+  if (diagram) return [
+    brief.trim().replace(/[.!?]*$/, "."),
+    ...DIAGRAM_GUIDE,
+    ...(fix ? [`Your last version did not pass a check: ${fix}. Fix that this time.`] : []),
+    "Save it as index.html.",
+  ].join("\n");
   return [
     brief.trim().replace(/[.!?]*$/, "."),
     `Make it about exactly this${n.length ? `, with ${n.map((x) => `"${x}"`).join(" and ")} written as given` : ""}: real content for it, no placeholder companies, people, testimonials or lorem ipsum.`,
@@ -229,7 +245,7 @@ export function busy(who = ""): boolean {
 }
 
 // engineUser: on Nexy Cloud, the account's name as the gate gives it (the broker picks the engine by it)
-export function start(who: string, brief: string, fix = "", ticket = "", engineUser = ""): string {
+export function start(who: string, brief: string, fix = "", ticket = "", engineUser = "", diagram = false): string {
   const id = randomUUID();
   const job: Job = { who, events: [], subs: new Set(), done: false, at: Date.now() };
   JOBS.set(id, job);
@@ -238,18 +254,18 @@ export function start(who: string, brief: string, fix = "", ticket = "", engineU
     if (e.type !== "step") { job.done = true; job.at = Date.now(); }
     for (const s of job.subs) s(e);
   };
-  void run(id, brief, fix, emit, engineUser, ticket);
+  void run(id, brief, fix, emit, engineUser, ticket, diagram);
   return id;
 }
 
-async function run(id: string, brief: string, fix: string, emit: (e: BuildEvent) => void, engineUser: string, ticket: string): Promise<void> {
+async function run(id: string, brief: string, fix: string, emit: (e: BuildEvent) => void, engineUser: string, ticket: string, diagram = false): Promise<void> {
   const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
   // on Nexy Cloud the engine is the person's own, named by their account; on a computer a name of the build's own
   const user = CLOUD ? engineUser : `build-${id.slice(0, 8)}`, session = `build-${id}`;
-  emit({ type: "step", text: CLOUD ? "Writing it" : "Writing it on this computer" });
+  emit({ type: "step", text: diagram ? "Drawing it" : CLOUD ? "Writing it" : "Writing it on this computer" });
   let html = "";
   try {
-    const reply = await turn(promptFor(brief, fix), user, session, (t) => {
+    const reply = await turn(promptFor(brief, fix, diagram), user, session, (t) => {
       if (t === "write_file") emit({ type: "step", text: "Saving the page" });
     }, ticket);
     html = pageFrom(await messages(user, session), reply);
@@ -260,7 +276,7 @@ async function run(id: string, brief: string, fix: string, emit: (e: BuildEvent)
     return emit({ type: "failed", error: r?.message ?? (e as Error).message, check: false, secs: secs(), ...(r ? { refused: r.code } : {}) });
   }
   emit({ type: "step", text: "Checking it" });
-  const why = checkPage(html, brief);
+  const why = checkPage(html, brief, diagram);
   const title = decode(/<title[^>]*>([^<]{1,80})<\/title>/i.exec(html)?.[1] ?? "").trim();
   // on Nexy Cloud the page was paid for: it goes back with the reason, for the person to see and judge
   if (why) return emit({ type: "failed", error: why, check: true, secs: secs(), ...(CLOUD && html ? { html: offline(html), title } : {}) });

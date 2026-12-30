@@ -27,5 +27,6 @@ test("Nexy says it is Nexy Cloud's", () => {
 
 test("a diagram in Nexy Cloud: said plainly, no other place named", () => {
   assert.equal(place.hasStudio("build"), false);
+  assert.equal(place.diagramsHere, false, "no builder there, no diagrams");
   assert.equal(place.notHereYet("Drawing diagrams"), "Drawing diagrams isn't available in Nexy Cloud yet.");
 });
