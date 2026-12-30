@@ -1,7 +1,7 @@
 // The chat home, after the v23 landing design: the greeting with three suggestions, the
 // Get started list, the model download chip and the first-visit pill. Only what works on this
 // machine is offered; what isn't here is left out or explained.
-import { boxHere, hasApp, here, inCloud, onGuestCode, onOwn1, sharedOn } from "./place";
+import { keepsHere, hasApp, here, inCloud, onGuestCode, onOwn1, sharedOn } from "./place";
 import { httpMsg } from "./http";
 import { isPrivate } from "./private";
 import { prefs } from "./settings";
@@ -95,7 +95,7 @@ async function pollSearch(): Promise<void> {
 // ---- greeting and suggestions ----
 function suggestions(): [string, string][] {
   // a routine starter only where routines are allowed
-  const brief: [string, string] = [I.sun, boxHere ? "Give me a news brief every morning" : "Give me today's news brief"];
+  const brief: [string, string] = [I.sun, keepsHere ? "Give me a news brief every morning" : "Give me today's news brief"];
   // AI on someone's Own 1: what a guest gets there (chat, research, images), not this computer's apps
   if (sharedOn) return [[I.pen, "Write the story for my bakery's website"], [I.chart, "Research my top 5 competitors"],
     hasApp("images") ? [I.image, "Make an image"] : brief];
@@ -103,7 +103,7 @@ function suggestions(): [string, string][] {
     hasApp("build") ? [I.globe, "Build a landing page for my bakery"] : [I.pen, "Write the story for my bakery's website"],
     [I.chart, "Research my top 5 competitors"],
     !hasApp("hub") ? brief
-      : onOwn1 ? (boxHere ? [I.send, "Send me a summary on Telegram every morning"] : brief) : [I.send, "Find the latest invoice in my email"],
+      : onOwn1 ? (keepsHere ? [I.send, "Send me a summary on Telegram every morning"] : brief) : [I.send, "Find the latest invoice in my email"],
   ];
 }
 

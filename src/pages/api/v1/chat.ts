@@ -43,8 +43,8 @@ import { SEARCH_NOT_SET_UP, SEARCH_SETTING_UP, searchStatus } from "../../../lib
 import { wantsEval } from "../../../lib/eval";
 import { ownerZone } from "../../../lib/tz";
 import { NETWORK_MODEL, OWN1_NOTICE, firstOwn1Use, networkModel } from "../../../lib/own1";
-import { boxAllowed, enginesShown, pickAllowed } from "../../../lib/box";
-import { ROUTINES_ELSEWHERE, routineAsk } from "../../../lib/routine-ask";
+import { boxAllowed, engineAs, enginesShown, keeps, pickAllowed } from "../../../lib/box";
+import { ROUTINES_ELSEWHERE, ROUTINES_HOW, ROUTINES_SIGNIN, routineAsk } from "../../../lib/routine-ask";
 
 export const prerender = false;
 
@@ -438,7 +438,7 @@ export const POST: APIRoute = async (ctx) => {
     const search = research && !priv && !noRoutine && !page && !conn ? await searchStatus() : null;
     const noSearch = search?.state === "installing" ? SEARCH_SETTING_UP
       : search?.state === "failed" || search?.state === "missing" ? SEARCH_NOT_SET_UP : null;
-    const plain = noRoutine ? ROUTINES_ELSEWHERE
+    const plain = noRoutine ? { yes: ROUTINES_HOW, signin: ROUTINES_SIGNIN, no: ROUTINES_ELSEWHERE }[keeps(ctx.request)]
       : conn && conn.outcome !== "read" ? conn.reply
       : priv && asksApp ? `This chat is ultra-private, so connected apps like ${asksApp.label} are off. Ask in a regular chat and I'll search it.`
       : noSearch;
@@ -483,7 +483,7 @@ export const POST: APIRoute = async (ctx) => {
       if (faultReply(r.reply)) throw new Error(`${use.id} worded a failure as its reply`);
       // the tools it ran: from the reply where the engine says, else from its own session record
       let tools = r.tools ?? null;
-      if (!tools && agentSession && use.toolsSince) tools = await use.toolsSince(agentSession, startedAt).catch((e) => {
+      if (!tools && agentSession && use.toolsSince) tools = await engineAs(use, ctx.request).toolsSince!(agentSession, startedAt).catch((e) => {
         console.warn("[nexy] could not read the agent's tool use", (e as Error).message);
         return null;
       });

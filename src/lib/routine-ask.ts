@@ -3,6 +3,11 @@ import { eventAsk } from "./connector-ask.ts";
 // Whole-box features off for this visitor (src/lib/box.ts): what they hear instead, in plain words
 export const ROUTINES_ELSEWHERE = "Routines need your own Nexy. Here I can help with things right now, but I can't set anything to run later or on its own.";
 export const MEMORY_ELSEWHERE = "Seeing or clearing what Nexy remembers across chats needs your own Nexy.";
+// Nexy Cloud, a guest: theirs once they have an account
+export const ROUTINES_SIGNIN = "Routines need an account, so they stay yours. Create a passkey from the account button, then ask me again.";
+export const MEMORY_SIGNIN = "Seeing or clearing what Nexy remembers across chats needs an account. Create a passkey from the account button, then ask me again.";
+// Nexy Cloud, an account: the page sets a routine that starts with its schedule; asked another way, how to say it
+export const ROUTINES_HOW = "I can do that on a schedule. Start with when, then what to do, for example: “every weekday at 8am, give me a short brief of the news in my industry”. Say “show my routines” to see, pause or delete them.";
 
 const SPAN = String.raw`(?:(?:every|each)\s+(?:day|morning|evening|night|weekday|weekend|week|month|hour|minute|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d+\s+(?:minutes?|hours?|days?|weeks?))|daily|hourly|weekly|monthly)`;
 const WHEN = new RegExp(String.raw`\b${SPAN}\b`, "i");

@@ -19,7 +19,12 @@ export const sharedImages = (!!sharedOn || inCloud) && root?.dataset.images === 
 // where such an image is made, as a sentence names it
 export const imagesOn = sharedOn || "a shared computer";
 export const TEXT_ONLY = "This shared Own 1 takes text only; describe the image in words.";
-// whole-box features (memory across chats, routines) and the engine pick, as the server allows them here
+// memory across chats and routines: this person may keep them here, or may once they have an account
+export const keepsHere = root?.dataset.keeps === "yes";
+export const keepsOnceSignedIn = root?.dataset.keeps === "signin";
+// where they are kept, as a sentence says it
+export const kept = inCloud ? "in your Nexy Cloud account" : "on this machine";
+// the other whole-box features and the engine pick, as the server allows them here
 export const boxHere = root?.dataset.box === "1";
 export const enginesHere = root?.dataset.engines === "1";
 export const hasStudio = (id: string): boolean => apps.has(id);

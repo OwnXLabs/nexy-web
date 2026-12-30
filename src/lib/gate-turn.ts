@@ -13,3 +13,9 @@ export function gateTicket(request: Request): string | null {
   const t = TRUST_GATE_USER ? request.headers.get("x-nexy-ticket") : null;
   return t && /^[A-Za-z0-9_.-]{1,512}$/.test(t) ? t : null;
 }
+
+// may this person keep memory and routines: the gate knows who is a guest and whether it is switched on
+export function gateKeeps(request: Request): "yes" | "signin" | "no" {
+  const k = TRUST_GATE_USER ? request.headers.get("x-nexy-keeps") : null;
+  return k === "yes" || k === "signin" ? k : "no";
+}

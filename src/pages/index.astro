@@ -4,7 +4,7 @@ import "../styles.css";
 import { APPS } from "../lib/apps";
 import { localVoice } from "../lib/voice";
 import { builderAvailable } from "../lib/local-build";
-import { boxAllowed, pickAllowed } from "../lib/box";
+import { boxAllowed, keeps, pickAllowed } from "../lib/box";
 import { guestHere, guestOn, sharedHere, sharedImagesUrl } from "../lib/guest";
 // a computer without an Own1 runs chat only, plus speech when it has it; the page hides what isn't here
 const local = process.env.NEXY_STUDIOS === "off";
@@ -13,6 +13,8 @@ const cloud = process.env.NEXY_PLACE === "cloud";
 // whole-box features for this request (src/lib/box.ts): the page shows only what the server allows
 const box = boxAllowed(Astro.request);
 const engines = pickAllowed(Astro.request);
+// memory and routines: the owner's, or on Nexy Cloud each signed-in person's own
+const keep = keeps(Astro.request);
 // speech on this computer is a box feature too (api/v1/voice)
 const voice = local && box && localVoice();
 // building on this computer: the engine's builder, with or without the Own Build studio
@@ -38,7 +40,7 @@ const guest = local && guestHere();
 const on = local && sharedHere() ? guestOn() : "";
 ---
 <!DOCTYPE html>
-<html lang="en" data-place={cloud ? "cloud" : local ? "computer" : "own1"} data-apps={apps} data-beta={beta ? "1" : undefined} data-guest={guest ? "1" : undefined} data-guest-on={on || undefined} data-images={sharedImages ? "shared" : undefined} data-voice={voice ? "local" : undefined} data-search={search ? "1" : undefined} data-version={version} data-app-shot={shot ? "1" : undefined} data-box={box ? "1" : undefined} data-engines={engines ? "1" : undefined} data-caps={caps}>
+<html lang="en" data-place={cloud ? "cloud" : local ? "computer" : "own1"} data-apps={apps} data-beta={beta ? "1" : undefined} data-guest={guest ? "1" : undefined} data-guest-on={on || undefined} data-images={sharedImages ? "shared" : undefined} data-voice={voice ? "local" : undefined} data-search={search ? "1" : undefined} data-version={version} data-app-shot={shot ? "1" : undefined} data-box={box ? "1" : undefined} data-keeps={keep === "no" ? undefined : keep} data-engines={engines ? "1" : undefined} data-caps={caps}>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />

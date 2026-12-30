@@ -40,8 +40,13 @@ export interface NewRoutine { name: string; schedule: string; prompt: string; tz
 // ticket: the gate's ticket for this turn (Nexy Cloud's GPU credits), sent as x-nexy-ticket and never read here
 export interface ChatOpts { outside?: boolean; research?: boolean; tz?: string; user?: string; model?: string; ticket?: string; onRoute?: (where: string) => void }
 
+// whose memory and routines are asked for: the person a gate signed in, and what their routine runs go out with
+export interface Caller { user?: string; ticket?: string; model?: string }
+
 export interface NexyEngine {
   readonly id: string;
+  // the same engine for one signed-in person: only their conversations and routines
+  as?(who: Caller): NexyEngine;
   // where a turn goes and what keeps it, said in a reply's `upstream`
   readonly upstream?: string;
   // the longest it may stay silent before the plain model answers instead; the agent default otherwise
@@ -74,6 +79,7 @@ export interface NexyEngine {
     // the owner's pause: no runs on the clock or on events; resume counts the next run from now
     setPaused?(id: string, paused: boolean): Promise<{ enabled: boolean; nextRunAt: string | null }>;
     // one run now, the agent's own run of the routine (never a chat turn about it): its result
-    runNow?(id: string): Promise<{ reply: string }>;
+    // due: a host's clock asks, so it runs only if its time has come, and moves on to the next
+    runNow?(id: string, due?: boolean): Promise<{ reply: string }>;
   };
 }

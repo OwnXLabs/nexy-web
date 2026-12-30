@@ -1,8 +1,8 @@
 import { httpMsg, errText } from "./http";
 import { renderMd } from "./md";
 import { triggerChip, triggerText } from "./triggers";
-import { boxHere } from "./place";
-import { MEMORY_ELSEWHERE, ROUTINES_ELSEWHERE } from "../lib/routine-ask.ts";
+import { inCloud, keepsHere, keepsOnceSignedIn, kept } from "./place";
+import { MEMORY_ELSEWHERE, MEMORY_SIGNIN, ROUTINES_ELSEWHERE, ROUTINES_SIGNIN } from "../lib/routine-ask.ts";
 export type MemCmd =
   | { kind: "memShow" } | { kind: "memForget" }
   | { kind: "routineMake"; cron: string; local: string; human: string; prompt: string; name: string }
@@ -144,7 +144,11 @@ const row = (k: string, v: string, off = false) => `<div class="row"><span class
 
 export async function playMemory(cmd: MemCmd, ui: MemUI): Promise<void> {
   // the server refuses these to this visitor: said plainly, never a card that fails
-  if (!boxHere) { ui.push("ai", cmd.kind === "memShow" || cmd.kind === "memForget" ? MEMORY_ELSEWHERE : ROUTINES_ELSEWHERE); return; }
+  if (!keepsHere) {
+    const mem = cmd.kind === "memShow" || cmd.kind === "memForget";
+    ui.push("ai", keepsOnceSignedIn ? (mem ? MEMORY_SIGNIN : ROUTINES_SIGNIN) : mem ? MEMORY_ELSEWHERE : ROUTINES_ELSEWHERE);
+    return;
+  }
   try {
     if (cmd.kind === "memShow") {
       const { items } = await call("/api/v1/memory");
@@ -152,16 +156,16 @@ export async function playMemory(cmd: MemCmd, ui: MemUI): Promise<void> {
       const rows = items.slice(0, 8).map((x: any) => row(x.title, `${x.messages} messages${x.startedAt ? ` · ${new Date(x.startedAt).toLocaleDateString()}` : ""}`)).join("") +
         (items.length > 8 ? row(`and ${items.length - 8} more`, "", true) : "");
       const foot = `<div class="ba"><a class="btn small" href="/api/v1/memory?export=1" download="nexy-memory.json">Export</a> <button class="btn small" data-forget>Forget all</button></div>`;
-      const el = blockEl("What I remember", `${items.length} conversation${items.length === 1 ? "" : "s"}, on this machine`, rows, foot);
+      const el = blockEl("What I remember", `${items.length} conversation${items.length === 1 ? "" : "s"}, ${kept}`, rows, foot);
       wireForget(el, items.length, ui);
       ui.block(el);
-      ui.push("ai", "These are the conversations I keep, all on this machine. Export takes them with you to another engine; forget removes them for good.");
+      ui.push("ai", `These are the conversations I keep, all ${kept}. Export takes them with you to another engine; forget removes them for good.`);
       return;
     }
     if (cmd.kind === "memForget") {
       const { items } = await call("/api/v1/memory");
       if (!items.length) { ui.push("ai", "There is nothing to forget: I am not keeping any conversations."); return; }
-      const el = blockEl("Forget everything?", "cannot be undone", row(`${items.length} conversation${items.length === 1 ? "" : "s"} I keep`, "on this machine"),
+      const el = blockEl("Forget everything?", "cannot be undone", row(`${items.length} conversation${items.length === 1 ? "" : "s"} I keep`, kept),
         `<div class="ba"><button class="btn small" data-forget>Forget all ${items.length}</button></div>`);
       wireForget(el, items.length, ui, true);
       ui.block(el);
@@ -174,7 +178,7 @@ export async function playMemory(cmd: MemCmd, ui: MemUI): Promise<void> {
       ui.block(blockEl(`Routine: ${cmd.name}`, cmd.human, row("What it does", cmd.prompt) + row("When", cmd.human) +
         row("Next run", routine.nextRunAt ? localTime(routine.nextRunAt) : "set by the scheduler"), "", "routine"));
       lastRoutine = { id: routine.id ? String(routine.id) : undefined, name: cmd.name, prompt: cmd.prompt, human: cmd.human };
-      ui.push("ai", `Set. I will do this ${esc(cmd.human)}, on this machine, and keep the result. Say <b>show my routines</b> to see the latest one. Here is the first one now, so you can see what it looks like.`);
+      ui.push("ai", `Set. I will do this ${esc(cmd.human)}, ${inCloud ? "even when Nexy is closed" : "on this machine"}, and keep the result.${inCloud ? " Each run counts as one message." : ""} Say <b>show my routines</b> to see the latest one. Here is the first one now, so you can see what it looks like.`);
       // a first run straight away: what the owner will get, without waiting for the schedule
       await runRoutine(lastRoutine, ui);
       return;
@@ -263,7 +267,9 @@ function listRow(r: any): string {
   const chip = r.trigger ? `⚡ ${triggerChip(r.trigger)}` : `🕖 ${scheduleChip(r.schedule)}`;
   const zone = r.trigger ? "" : r.tz == null ? "in UTC" : r.tz === deviceZone() ? "" : `in ${r.tz} time`;
   const last = r.lastRunAt ? `last ${localTime(r.lastRunAt)}${statusText(r.lastStatus) ? ` · ${statusText(r.lastStatus)}` : ""}` : "not run yet";
-  const next = r.enabled && !r.trigger && r.nextRunAt ? `next ${localTime(r.nextRunAt)}` : "";
+  // on Nexy Cloud a run whose time has come may wait for a free computer, or for tomorrow's messages
+  const late = inCloud && r.nextRunAt && Date.parse(r.nextRunAt) < Date.now() - 120_000;
+  const next = r.enabled && !r.trigger && r.nextRunAt ? (late ? "waiting for its turn" : `next ${localTime(r.nextRunAt)}`) : "";
   const text = [r.enabled ? "" : "paused", r.trigger ? "read only" : "", zone, next, last].filter(Boolean).join(" · ");
   const acts = `${r.lastResult ? `<button class="btn small" type="button" data-result>See result</button> ` : ""}` +
     `<button class="btn small" type="button" data-pause>${r.enabled ? "Pause" : "Resume"}</button> <button class="btn small" type="button" data-delete>Delete</button>`;
@@ -272,7 +278,7 @@ function listRow(r: any): string {
 }
 
 function listEl(live: any[]): HTMLElement {
-  const el = blockEl("Routines", `${live.length} on this machine`, live.map(listRow).join(""), "", "routine");
+  const el = blockEl("Routines", `${live.length} ${kept}`, live.map(listRow).join(""), "", "routine");
   for (const r of live) wireRow(el, r);
   return el;
 }
@@ -344,7 +350,7 @@ function wireRow(root: ParentNode, r: any): void {
  * here. Only routines not already on a card in this chat.
  */
 export async function showWaitingRoutines(ui: { block(el: HTMLElement): void; push(who: "ai", html: string): HTMLElement }, root: () => ParentNode): Promise<void> {
-  if (!boxHere) return;
+  if (!keepsHere) return;
   const { routines } = await call("/api/v1/routines");
   for (const r of (routines as any[]).filter((x) => x.pending)) {
     if (root().querySelector(`[data-routine="${CSS.escape(String(r.id))}"]`)) continue;
@@ -403,8 +409,8 @@ export async function refreshRoutineCards(root: ParentNode): Promise<void> {
   const rows = [...root.querySelectorAll<HTMLElement>(".row[data-rid]")].filter((c) => c.querySelector("[data-delete]"));
   if (!cards.length && !rows.length) return;
   // no routines for this visitor: a saved card keeps its words, without buttons that would fail
-  if (!boxHere) {
-    for (const c of cards) c.querySelector(".ba")!.textContent = "Routines need your own Nexy";
+  if (!keepsHere) {
+    for (const c of cards) c.querySelector(".ba")!.textContent = keepsOnceSignedIn ? "Routines need an account" : "Routines need your own Nexy";
     for (const c of rows) { c.querySelector(".rb")?.remove(); c.querySelector(".led")!.className = "led off"; }
     return;
   }
@@ -433,7 +439,7 @@ function wireForget(el: HTMLElement, n: number, ui: MemUI, direct = false): void
     b.disabled = true;
     try {
       const { forgotten } = await call("/api/v1/memory?all=1", { method: "DELETE" });
-      ui.push("ai", `Forgotten: ${forgotten} conversation${forgotten === 1 ? "" : "s"}, removed from this machine.`);
+      ui.push("ai", `Forgotten: ${forgotten} conversation${forgotten === 1 ? "" : "s"}, removed from ${inCloud ? "your Nexy Cloud account" : "this machine"}.`);
       b.textContent = "Forgotten";
     } catch (e) {
       b.disabled = false;

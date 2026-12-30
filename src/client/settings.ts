@@ -1,5 +1,5 @@
 import { loadEngines, type Caps, type EngineList } from "./engines";
-import { boxHere, hasApp, here, inCloud, isBeta, localVoice, onOwn1, sharedImages, voiceApi } from "./place";
+import { hasApp, here, inCloud, isBeta, keepsHere, keepsOnceSignedIn, localVoice, onOwn1, sharedImages, voiceApi } from "./place";
 import { reportDefaults, setReportDefaults, type ReportDefaults } from "./problem-report";
 
 // where this Nexy and its data are, said plainly
@@ -62,11 +62,12 @@ const pickedVoice = () => (voices.some((v) => v.id === P.voice) ? P.voice : loca
 
 // memory across chats and routines: the box owner's, so offered only where the server allows them,
 // and only where the engine in use keeps them
-const boxRows = (c: Caps): string => !boxHere
-  ? row("Memory and routines", not(inCloud ? "Not on Nexy Cloud" : "Not here"), "Remembering things between chats, and running a prompt later or on a schedule, work on a Nexy you own")
+const boxRows = (c: Caps): string => !keepsHere
+  ? keepsOnceSignedIn ? row("Memory and routines", not("Needs an account"), "Create a passkey from the account button to keep conversations and run a prompt on a schedule")
+  : row("Memory and routines", not(inCloud ? "Not on Nexy Cloud" : "Not here"), "Remembering things between chats, and running a prompt later or on a schedule, work on a Nexy you own")
   : (c.memory ? row("Memory", `<button class="btn small" type="button" data-act="mem">What Nexy remembers</button>`, "List, export or forget the conversations the agent keeps")
     : row("Memory", not("None to show"), "This engine keeps no memory Nexy can show")) +
-    (c.routines ? row("Routines", `<button class="btn small" type="button" data-act="routines">Show routines</button>`, "Prompts that run on a schedule or when an email or file arrives, on this machine")
+    (c.routines ? row("Routines", `<button class="btn small" type="button" data-act="routines">Show routines</button>`, inCloud ? "Prompts that run on a schedule, even when Nexy is closed. Each run counts as one message" : "Prompts that run on a schedule or when an email or file arrives, on this machine")
     : row("Routines", not("Not with this engine"), "This engine has no routines Nexy can set"));
 
 async function section(sec: string): Promise<string> {
@@ -125,7 +126,7 @@ async function section(sec: string): Promise<string> {
     row("Plan", `<a class="btn small" href="/_auth/plans">See plans</a>`, "Free today; paid plans skip the queue");
   if (sec === "cloud") return `<h3>Nexy Cloud</h3><p class="sp">Offloading heavy work to a region you choose is not connected on ${here}. Everything runs here.</p>` +
     row("Connection", not("Not connected")) + row("Spending", not("Nothing can be spent"), "There is no wallet or payment method on this machine");
-  const forgets = sec === "security" && boxHere && capsIn(await loadEngines()).memory;
+  const forgets = sec === "security" && keepsHere && capsIn(await loadEngines()).memory;
   if (sec === "security") return `<h3>Security and privacy</h3>` +
     row("Where your data lives", not(onHere), inCloud ? "Chats and files stay on this server, which OwnX runs" : "Chats, files, builds and memory stay on this machine") +
     row("Telemetry", not("Off"), inCloud ? "Nothing is sent anywhere beyond this server" : isBeta ? "Nothing is sent to OwnX Labs except a beta report you choose to send" : "Nothing is sent to OwnX Labs") +

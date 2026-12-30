@@ -1,4 +1,4 @@
-import type { ChatResult, ChatTurn, MemoryItem, NexyEngine, Routine } from "./types";
+import type { Caller, ChatResult, ChatTurn, MemoryItem, NexyEngine, Routine } from "./types";
 import { readCompletion } from "./sse";
 import { AGENT_KEY } from "./key";
 import { refusal } from "./plain-error";
@@ -13,13 +13,14 @@ const UPSTREAM: Record<string, string> = {
 const HERMES_UPSTREAM = "the agent gateway, which keeps memory and sessions";
 
 // name: what a reply says it came via (an engine picked in Settings says which); the kind stays "gateway"
-export function gatewayEngine(url: string, KEY: string = DEFAULT_KEY, name = "gateway"): NexyEngine {
+export function gatewayEngine(url: string, KEY: string = DEFAULT_KEY, name = "gateway", who: Caller = {}): NexyEngine {
   const URL_ = url.replace(/\/+$/, "");
   const api = async (path: string, init: RequestInit = {}): Promise<any> => {
     if (!URL_) throw new Error("no agent gateway is configured");
     const res = await fetch(`${URL_}${path}`, {
       ...init, signal: init.signal ?? AbortSignal.timeout(30_000),
-      headers: { "content-type": "application/json", ...(KEY ? { authorization: `Bearer ${KEY}` } : {}), ...(init.headers ?? {}) },
+      headers: { "content-type": "application/json", ...(KEY ? { authorization: `Bearer ${KEY}` } : {}),
+        ...(who.user ? { "x-nexy-user": who.user } : {}), ...(who.ticket ? { "x-nexy-ticket": who.ticket } : {}), ...(init.headers ?? {}) },
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(`agent gateway ${res.status}: ${String(body?.error ?? "").slice(0, 120)}`);
@@ -51,6 +52,7 @@ export function gatewayEngine(url: string, KEY: string = DEFAULT_KEY, name = "ga
     upstream: UPSTREAM[name] ?? HERMES_UPSTREAM,
 
     available: () => URL_ !== "",
+    as: (by) => gatewayEngine(url, KEY, name, by),
 
     async chat(message, history, system, signal, session, onText, opts): Promise<ChatResult> {
       if (!URL_) throw new Error("no agent gateway is configured for this turn");
@@ -178,8 +180,9 @@ export function gatewayEngine(url: string, KEY: string = DEFAULT_KEY, name = "ga
         return { enabled: typeof b?.job?.enabled === "boolean" ? b.job.enabled : !paused, nextRunAt: when(b?.job?.next_run_at) };
       },
       // a model run: as long as a chat turn may take
-      async runNow(id) {
-        const b = await api(`/api/jobs/${encodeURIComponent(id)}/run`, { method: "POST", signal: AbortSignal.timeout(240_000) });
+      async runNow(id, due) {
+        const ask = { ...(due ? { due: true } : {}), ...(who.model ? { upstream_model: who.model } : {}) };
+        const b = await api(`/api/jobs/${encodeURIComponent(id)}/run`, { method: "POST", signal: AbortSignal.timeout(240_000), ...(Object.keys(ask).length ? { body: JSON.stringify(ask) } : {}) });
         if (typeof b?.run?.reply !== "string") throw new Error("the agent gave no result for this run");
         return { reply: b.run.reply };
       },
