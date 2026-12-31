@@ -1,3 +1,4 @@
+import { inCloud } from "./place";
 export type TaskState = "todo" | "doing" | "done";
 
 export interface Task {
@@ -101,7 +102,7 @@ export function shape(u: UpstreamProject, i = 0): Project {
     id: u.id,
     em: EMOJI[i % EMOJI.length],
     name: u.title,
-    loc: "Own 1, this desk",
+    loc: inCloud ? "Nexy Cloud" : "Own 1, this desk",
     progress: total ? Math.round((done / total) * 100) : 0,
     taskCount: total, doneCount: done,
     next: next ? next.t : "",

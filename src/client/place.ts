@@ -27,6 +27,14 @@ export const kept = inCloud ? "in your Nexy Cloud account" : "on this machine";
 // the other whole-box features and the engine pick, as the server allows them here
 export const boxHere = root?.dataset.box === "1";
 export const enginesHere = root?.dataset.engines === "1";
+// projects and their team of agents: Own Startup on an Own1; on Nexy Cloud Nexy's own (api/v1/projects), for people
+// on a plan. The same calls and shapes, so the project views are the same.
+export const projectsApi = inCloud ? "/api/v1/projects" : "/api/apps/startup/api/pm/projects";
+export const projectsApp = inCloud ? "Nexy" : "Own Startup";
+export const teamsNeedPlan = inCloud && root?.dataset.teams === "plan";
+// where work runs, at the end of a sentence or a label: on Nexy Cloud there is no machine of the person's to name
+export const onMachine = inCloud ? "" : " on this machine";
+export const onDevice = inCloud ? "" : " · on device";
 export const hasStudio = (id: string): boolean => apps.has(id);
 // building pages: the Own Build studio, or on a computer the engine's builder
 export const buildsHere = !onOwn1 && apps.has("builder");

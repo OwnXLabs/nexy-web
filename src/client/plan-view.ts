@@ -1,6 +1,7 @@
 import { shape, typeLabel, plainName } from "./state";
 import type { Project, Task, TaskState, UpstreamProject } from "./state";
 import type { Artifact } from "./canvas";
+import { inCloud, onDevice, projectsApi as PM, projectsApp } from "./place";
 import { classify } from "./intent";
 import { httpMsg, errText } from "./http";
 
@@ -48,8 +49,6 @@ function injectCss(): void {
   s.textContent = CSS;
   document.head.appendChild(s);
 }
-
-const PM = "/api/apps/startup/api/pm/projects";
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -218,7 +217,7 @@ function tasks(m: Model, f: Filter): string {
 
 function board(m: Model): string {
   return (
-    `<h3>Board</h3><p class="sp">Drag cards between columns, or click one to move it on. Every move is saved to Own Startup.</p><div class="kan k3">` +
+    `<h3>Board</h3><p class="sp">Drag cards between columns, or click one to move it on. Every move is saved.</p><div class="kan k3">` +
     STATES.map(([s, label]) => {
       const ts = m.p.tasks.filter((t) => t.s === s);
       return (
@@ -249,7 +248,7 @@ function timeline(m: Model): string {
   const gl = `linear-gradient(90deg,transparent 0${lines.length ? "," + lines.join(",") : ""},transparent 100%)`;
   const tip = (s: string) => esc(s);
   let out =
-    `<h3>Timeline</h3><p class="sp">Milestones in plan order, each as wide as its task count. Own Startup keeps no start dates, so this is sequence, not calendar.</p>` +
+    `<h3>Timeline</h3><p class="sp">Milestones in plan order, each as wide as its task count. ${projectsApp} keeps no start dates, so this is sequence, not calendar.</p>` +
     `<div class="gantt" style="--gl:${gl}"><div class="gh"><span class="gl"></span><div class="gw">` +
     m.ms.map((x, i) => `<span style="width:${x.tasks.length * unit}%" title="${esc(x.n)}">M${i + 1} ${esc(x.n)}</span>`).join("") +
     `</div></div>`;
@@ -305,7 +304,7 @@ function agents(m: Model): string {
 }
 
 const risks = () =>
-  `<h3>Risks</h3><div class="faint">Own Startup does not track risks yet.</div>`;
+  `<h3>Risks</h3><div class="faint">${projectsApp} does not track risks yet.</div>`;
 
 function docs(p: Project): string {
   const card = (f: Project["files"][number]) => {
@@ -319,7 +318,7 @@ function docs(p: Project): string {
     `<div class="file" role="button" tabindex="0" data-doc="${esc(t.id)}"><div class="ft">MD</div><div style="min-width:0"><div class="fn">${esc(t.t)}</div><div class="fm">${esc(t.who)}${t.review === "pending" ? ", waiting for your review" : t.review === "approved" ? ", approved" : ""}</div></div></div>`);
   const all = [...team, ...p.files.map(card)];
   return (
-    `<h3>Docs</h3><p class="sp">Everything the team writes lands here, on this machine.</p>` +
+    `<h3>Docs</h3><p class="sp">Everything the team writes lands here${inCloud ? "" : ", on this machine"}.</p>` +
     (all.length ? `<div class="filegrid">${all.join("")}</div>` : `<div class="faint">No documents yet. They arrive as agents work.</div>`)
   );
 }
@@ -340,7 +339,7 @@ export function planArtifact(p: Project, initial: string = "overview"): Artifact
 
   async function findBuild(): Promise<void> {
     const want = objective.trim().toLowerCase();
-    if (!want || !buildable(objective)) return;
+    if (!want || inCloud || !buildable(objective)) return;   // no build history on Nexy Cloud
     const d = await call<{ runs?: { id: string; prompt?: string; kind?: string; private?: boolean; startedAt?: number }[] }>(
       "/api/apps/build/api/director/runs?limit=200");
     const r = (d.runs ?? []).find((x) => x.kind && !x.private && String(x.prompt ?? "").toLowerCase().includes(want));
@@ -351,7 +350,7 @@ export function planArtifact(p: Project, initial: string = "overview"): Artifact
 
   async function refetch(): Promise<void> {
     const d = await call<{ project?: UpstreamProject }>(base);
-    if (!d.project) throw new Error("Own Startup returned no project");
+    if (!d.project) throw new Error(`${projectsApp} returned no project`);
     objective = d.project.objective ?? objective;
     const fresh = shape(d.project);
     Object.assign(p, { ...fresh, em: p.em, loc: p.loc, files: p.files, activity: p.activity });
@@ -361,7 +360,7 @@ export function planArtifact(p: Project, initial: string = "overview"): Artifact
     id: `plan:${p.id}`,
     kind: "plan",
     title: p.name,
-    meta: `${p.tasks.length} tasks · ${p.progress}% · on device`,
+    meta: `${p.tasks.length} tasks · ${p.progress}%${onDevice}`,
     render(host) {
       const change = async (path: string, init: RequestInit, logLine: string, keepFocus = false) => {
         if (busy) return;
@@ -373,7 +372,7 @@ export function planArtifact(p: Project, initial: string = "overview"): Artifact
           await refetch();
           window.dispatchEvent(new CustomEvent("nexy:project-changed", { detail: p.id }));
         } catch (e) {
-          say(`Own Startup did not save it: ${errText(e)}`);
+          say(`${projectsApp} did not save it: ${errText(e)}`);
         } finally {
           busy = false;
           draw();

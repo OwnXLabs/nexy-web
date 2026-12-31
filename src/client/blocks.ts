@@ -1,4 +1,5 @@
 import type { Project, Task } from "./state";
+import { inCloud, onMachine } from "./place";
 
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
@@ -14,7 +15,7 @@ export function planBlock(p: Project, h: PlanBlockHandlers): HTMLElement {
   const agentCount = p.agents.length;
   const right =
     `${p.tasks.length} task${p.tasks.length === 1 ? "" : "s"}, ` +
-    `${agentCount ? `${agentCount} agent${agentCount === 1 ? "" : "s"}` : "no named agents"}, on device`;
+    `${agentCount ? `${agentCount} agent${agentCount === 1 ? "" : "s"}` : "no named agents"}${inCloud ? "" : ", on device"}`;
 
   const root = document.createElement("div");
   root.className = "block";
@@ -57,7 +58,7 @@ export function resumeBlock(
   root.className = "block";
   root.innerHTML =
     `<div class="bh">${esc(p.name)} is ${pct}% done<span class="r">${done}/${p.tasks.length} tasks</span></div>` +
-    `<div class="row"><span class="led off"></span><span>${mine} more Nexy can run on this machine</span><span class="v"></span></div>` +
+    `<div class="row"><span class="led off"></span><span>${mine} more Nexy can run${onMachine}</span><span class="v"></span></div>` +
     (yours
       ? `<div class="row"><span class="led off"></span><span class="faint">${yours} assigned to you</span><span class="v"></span></div>`
       : "") +

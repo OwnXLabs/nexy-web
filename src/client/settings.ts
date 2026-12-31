@@ -1,5 +1,5 @@
 import { loadEngines, type Caps, type EngineList } from "./engines";
-import { hasApp, here, inCloud, isBeta, keepsHere, keepsOnceSignedIn, localVoice, onOwn1, sharedImages, voiceApi } from "./place";
+import { hasApp, here, inCloud, isBeta, keepsHere, keepsOnceSignedIn, localVoice, onOwn1, projectsApi, sharedImages, teamsNeedPlan, voiceApi } from "./place";
 import { reportDefaults, setReportDefaults, type ReportDefaults } from "./problem-report";
 
 // where this Nexy and its data are, said plainly
@@ -76,7 +76,7 @@ async function section(sec: string): Promise<string> {
     row("Language", sel("lang", [["en", "English"]], "en")) +
     row("Open at login", not("Nexy is ready before you sit down")) +
     row("Notifications", sw(P.notif, "notif"), "Approvals, finished work, and nothing else") +
-    (hasApp("startup") ? row("Where new projects live", sel("defloc", [["own1", "Own 1, this desk"]], "own1")) : "");
+    (hasApp("startup") && !inCloud ? row("Where new projects live", sel("defloc", [["own1", "Own 1, this desk"]], "own1")) : "");
   if (sec === "nexy") {
     await loadVoices();
     const list = await loadEngines(true), caps = capsIn(list);
@@ -91,10 +91,10 @@ async function section(sec: string): Promise<string> {
       boxRows(caps) +
       `<div class="sbtns"><button class="btn small" type="button" data-act="testVoice">Test the voice</button></div>`;
   }
-  if (sec === "team" && !hasApp("startup")) return `<h3>Team</h3><p class="sp">${inCloud ? "Teams are not on Nexy Cloud yet." : "Teams are not available on this computer."} With a team, Nexy splits a plan between several AI agents that each do part of the work. Here, Nexy works as one assistant.</p>`;
+  if (sec === "team" && !hasApp("startup")) return `<h3>Team</h3><p class="sp">${teamsNeedPlan ? `Teams come with Premium. <a href="/_auth/plans">See the plans</a>.` : inCloud ? "Teams are not on Nexy Cloud yet." : "Teams are not available on this computer."} With a team, Nexy splits a plan between several AI agents that each do part of the work. Here, Nexy works as one assistant.</p>`;
   if (sec === "team") {
     const live = H.projects().filter((p) => p.taskCount && p.doneCount < p.taskCount);
-    return `<h3>Team</h3><p class="sp">Own Startup staffs plans from a fixed roster. Each role runs on this machine, one task at a time; there is no per-agent budget because nothing is paid for.</p>` +
+    return `<h3>Team</h3><p class="sp">${inCloud ? "Nexy gives each task of a project to one of these specialists. They work at the same time where they can, and go on when you close Nexy. Each task uses your Premium allowance." : "Own Startup staffs plans from a fixed roster. Each role runs on this machine, one task at a time; there is no per-agent budget because nothing is paid for."}</p>` +
       H.roster.map((n) => row(esc(n), not(live.length ? "available to your plans" : "idle"))).join("") +
       row("Plans with work left", not(String(live.length)));
   }
@@ -446,7 +446,7 @@ interface DataRow { name: string; sub: string; count: number; bytes: number | nu
 
 async function dataRows(): Promise<DataRow[]> {
   const get = async (path: string, key: string): Promise<Record<string, unknown>[]> => {
-    const r = await fetch(`/api/apps/${path}`);
+    const r = await fetch(path.startsWith("startup/") ? projectsApi : `/api/apps/${path}`);
     if (!r.ok) throw new Error(httpMsg(r.status));
     const d = await r.json() as Record<string, unknown>;
     return (Array.isArray(d) ? d : d[key] ?? []) as Record<string, unknown>[];
@@ -457,7 +457,7 @@ async function dataRows(): Promise<DataRow[]> {
     ["Beats and voice takes", "Own Beat Studio", "beat/api/history?limit=200", "entries", true],
     ["Documents", "uploaded to Own Docs, read on this machine", "docs/api/v1/documents", "docs", true],
     ["Sites and apps", "built by Qiki and Own Build", "qiki/api/v1/director/runs", "runs", false],
-    ["Projects", "plans in Own Startup", "startup/api/pm/projects", "projects", false],
+    ["Projects", inCloud ? "plans your team works on" : "plans in Own Startup", "startup/api/pm/projects", "projects", false],
   ];
   return Promise.all(src.filter(([, , path]) => hasApp(path.split("/")[0]) && !(sharedImages && path.startsWith("images/"))).map(async ([name, sub, path, key, sized]) => {
     try {

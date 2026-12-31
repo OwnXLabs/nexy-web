@@ -27,7 +27,7 @@ import { takeoverAsk } from "./takeover";
 import { pickedFor, clearPick, renderedFor, plainPart, type Picked } from "./pick";
 import { initPrivate, guard, conversation as privateConversation, isPrivate, privateConversationId, noteEphemeralDoc, setPrivate } from "./private";
 import { matchSocial, playSocial } from "./social";
-import { buildsHere, diagramsHere, hasApp, hasStudio, here, inCloud, isBeta, notHereYet, siteHost, imagesOff, imagesOn, onGuestCode, sharedImages, sharedOn, TEXT_ONLY } from "./place";
+import { buildsHere, diagramsHere, hasApp, hasStudio, here, inCloud, isBeta, notHereYet, siteHost, imagesOff, imagesOn, onDevice, onGuestCode, onMachine, projectsApi, projectsApp, sharedImages, sharedOn, teamsNeedPlan, TEXT_ONLY } from "./place";
 import { renderGate } from "./build-gate";
 import { caps, gameBrief, buildKind, taskOf, verdictFor, gateCard, warnsFor, WARN_NOTE, THIN } from "./capability";
 import { initShell, chatRows, wireChatRows, chatDrop, noteUserMessage, projectChanged, onReply, newChat, saveChat, flushChat, restoreChats, refreshChats, exampleRows, wireExamples, viewingExample, currentExample, nameChat, chatThread, chatHistory, chatProject, setChatProject, chatReady, chatDeleted, currentChatId, engineSlot, chatLastBuild, setChatLastBuild, type ExampleOpen } from "./shell";
@@ -282,7 +282,7 @@ async function loadBuilds(): Promise<void> {
 async function loadProjects(): Promise<void> {
   // no Own Startup on this machine (a computer without an Own1): no projects, and nothing asked for
   if (!hasStudio("startup")) { S.projects = []; return; }
-  const d = await api<{ projects?: UpstreamProject[] }>("/api/apps/startup/api/pm/projects").catch((e) => {
+  const d = await api<{ projects?: UpstreamProject[] }>(projectsApi).catch((e) => {
     if (e instanceof HttpError && e.status === 404) return { projects: [] };
     throw e;
   });
@@ -293,7 +293,7 @@ const loaded = new Set<string>();
 async function loadProjectDetail(id: string): Promise<void> {
   if (loaded.has(id)) return;
   const d = await api<{ project?: UpstreamProject } & UpstreamProject>(
-    `/api/apps/startup/api/pm/projects/${encodeURIComponent(id)}`,
+    `${projectsApi}/${encodeURIComponent(id)}`,
   );
   const full = d.project ?? (d as UpstreamProject);
   const i = S.projects.findIndex((p) => p.id === id);
@@ -307,7 +307,7 @@ async function loadProjectDetail(id: string): Promise<void> {
 
 // the owner's say on an AI employee's work (own-startup /review); redo carries their note
 async function reviewTask(pid: string, taskId: string, verdict: "approve" | "redo", note?: string): Promise<void> {
-  await api(`/api/apps/startup/api/pm/projects/${encodeURIComponent(pid)}/review`, { method: "POST", body: JSON.stringify({ taskId, verdict, note }) });
+  await api(`${projectsApi}/${encodeURIComponent(pid)}/review`, { method: "POST", body: JSON.stringify({ taskId, verdict, note }) });
   loaded.delete(pid);
   await loadProjectDetail(pid);
   renderAll();
@@ -394,7 +394,7 @@ async function showExample(o: ExampleOpen): Promise<void> {
     // not in the sidebar (an archived project still opens by id)
     // one quick try, not api()'s patient retries: on a box without the project the
     // snapshot below is the answer, and a missing Own Startup must not hold it up
-    const d = await fetch(`/api/apps/startup/api/pm/projects/${encodeURIComponent(o.href)}`, { headers: { accept: "application/json" }, signal: timeoutSignal(4000) })
+    const d = await fetch(`${projectsApi}/${encodeURIComponent(o.href)}`, { headers: { accept: "application/json" }, signal: timeoutSignal(4000) })
       .then((r) => (r.ok ? (r.json() as Promise<{ project?: UpstreamProject } & UpstreamProject>) : null))
       .catch((e: Error) => { console.warn("[nexy] example plan did not load", e); return null; });
     const full = d?.project ?? (d?.id ? (d as UpstreamProject) : null);
@@ -422,7 +422,7 @@ function renderSide(): void {
   const l = $("#projList");
   if (!l) return;
   if (S.projectsError) {
-    l.innerHTML = `<div class="feednote bad">Own Startup is not answering (${esc(S.projectsError)}), so projects cannot be listed.</div>`;
+    l.innerHTML = `<div class="feednote bad">${projectsApp} is not answering (${esc(S.projectsError)}), so projects cannot be listed.</div>`;
     return;
   }
   l.innerHTML =
@@ -449,7 +449,7 @@ function renderSide(): void {
       openCtx([
         { label: "New chat", icon: IC.plus, run: () => void openProject(p.id).then(() => newChat({ inProject: true })) },
         { label: "Rename", icon: IC.pen, run: () => { const nm = b.querySelector<HTMLElement>(".nm"); if (nm) inlineRename(nm, p.name, (v) => { if (v) void renameProject(p, v); else renderSide(); }); } },
-        { label: "Delete project", icon: IC.trash, danger: true, run: () => confirmDel("Delete project?", `<b>${esc(p.name)}</b> and its ${p.taskCount} task${p.taskCount === 1 ? "" : "s"} will be removed from Own Startup on this machine. This cannot be undone.`, () => void deleteProject(p)) },
+        { label: "Delete project", icon: IC.trash, danger: true, run: () => confirmDel("Delete project?", `<b>${esc(p.name)}</b> and its ${p.taskCount} task${p.taskCount === 1 ? "" : "s"} will be removed${inCloud ? "" : " from Own Startup on this machine"}. This cannot be undone.`, () => void deleteProject(p)) },
       ], r.right - 176, r.bottom + 4);
     };
     b.querySelector<HTMLElement>(".dots")?.addEventListener("click", open);
@@ -459,7 +459,7 @@ function renderSide(): void {
 }
 
 async function renameProject(p: Project, name: string): Promise<void> {
-  const url = `/api/apps/startup/api/pm/projects/${encodeURIComponent(p.id)}`;
+  const url = `${projectsApi}/${encodeURIComponent(p.id)}`;
   try {
     const d = await api<{ project?: UpstreamProject }>(url);
     if (!d.project) throw new Error("the project did not come back");
@@ -468,14 +468,14 @@ async function renameProject(p: Project, name: string): Promise<void> {
     p.activity.unshift({ t: now(), x: `<b>You</b> renamed the project to ${esc(name)}`, k: "on" });
     toast(`Renamed to ${name}`);
   } catch (e) {
-    toast(`Own Startup did not rename it: ${errText(e)}`);
+    toast(`${projectsApp} did not rename it: ${errText(e)}`);
   }
   renderAll();
 }
 
 async function deleteProject(p: Project): Promise<void> {
   try {
-    await api(`/api/apps/startup/api/pm/projects/${encodeURIComponent(p.id)}`, { method: "DELETE" });
+    await api(`${projectsApi}/${encodeURIComponent(p.id)}`, { method: "DELETE" });
     S.projects = S.projects.filter((x) => x.id !== p.id);
     toast(`Deleted ${p.name}`);
     if (S.cur === p.id) {
@@ -484,7 +484,7 @@ async function deleteProject(p: Project): Promise<void> {
       S.cur = "";
     }
   } catch (e) {
-    toast(`Own Startup did not delete it: ${errText(e)}`);
+    toast(`${projectsApp} did not delete it: ${errText(e)}`);
   }
   renderAll();
 }
@@ -504,7 +504,7 @@ function renderBoard(): void {
           (t) =>
             `<div class="tcard" data-t="${esc(t.id)}"><div class="tt">${esc(t.t)}</div>` +
             `<div class="tm"><span class="led${t.s === "done" ? " ok" : t.s === "doing" ? "" : " off"}"></span>` +
-            `${esc(t.who)}${t.s === "doing" ? ", on device" : ""}</div></div>`,
+            `${esc(t.who)}${t.s === "doing" ? (inCloud ? ", working" : ", on device") : ""}</div></div>`,
         )
         .join("");
     b.appendChild(col);
@@ -517,12 +517,12 @@ async function cycleTask(p: Project, id: string): Promise<void> {
   if (!t) return;
   const next = t.s === "todo" ? "doing" : t.s === "doing" ? "done" : "todo";
   try {
-    await api(`/api/apps/startup/api/pm/projects/${encodeURIComponent(p.id)}/tasks/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status: next }) });
+    await api(`${projectsApi}/${encodeURIComponent(p.id)}/tasks/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status: next }) });
     p.activity.unshift({ t: now(), x: `<b>You</b> moved “${esc(t.t)}” to ${next === "todo" ? "to do" : next}`, k: "on" });
     await refreshProject(p.id);
     reshowPlan(p.id);
   } catch (e) {
-    toast(`Own Startup did not change it: ${errText(e)}`);
+    toast(`${projectsApp} did not change it: ${errText(e)}`);
   }
 }
 
@@ -645,11 +645,11 @@ function renderAgents(): void {
         const off = isPaused(p!.id, a.n);
         return `<div class="agrow"><span class="led${a.on && !off ? "" : " off"}"></span><div class="n">${esc(a.n)}</div>` +
           `<div class="task2">${esc(off ? "Paused" : a.task)}</div>` +
-          `<div style="display:flex;gap:8px;align-items:center"><span class="scope">this machine</span>` +
+          `<div style="display:flex;gap:8px;align-items:center"><span class="scope">${inCloud ? "Nexy Cloud" : "this machine"}</span>` +
           `<button class="btn small" type="button" data-n="${esc(a.n)}">${off ? "Resume" : "Pause"}</button></div></div>`;
       })
       .join("") ||
-    `<div class="empty">No named agents yet.<br><span class="faint">Own Startup marks each task as yours or Nexy's, but does not assign specialists like Designer or Copywriter. Until it does, naming one here would be a job title nothing actually gave out.</span></div>`;
+    `<div class="empty">No named agents yet.<br><span class="faint">${inCloud ? "Start a project and Nexy gives each task to a specialist." : "Own Startup marks each task as yours or Nexy's, but does not assign specialists like Designer or Copywriter. Until it does, naming one here would be a job title nothing actually gave out."}</span></div>`;
   if (p) v.querySelectorAll<HTMLElement>(".btn[data-n]").forEach((b) => b.addEventListener("click", () => togglePaused(p, b.dataset.n!)));
 }
 
@@ -660,7 +660,7 @@ function renderActivity(note = ""): void {
     note +
     ((p?.activity ?? [])
       .map((e) => `<div class="ev"><div class="t">${e.t}</div><span class="led${e.k === "off" ? " off" : e.k === "warn" ? " warn" : ""}"></span><div class="x">${e.x}</div></div>`)
-      .join("") || `<div class="empty">Nothing has happened on this machine yet.</div>`);
+      .join("") || `<div class="empty">Nothing has happened${onMachine} yet.</div>`);
 }
 
 function openPanel(sec: string): void {
@@ -694,14 +694,14 @@ function renderPanel(): void {
   const team = $("#rAgents");
   if (team) team.innerHTML = (p?.agents ?? []).map((a) => {
     const off = p && isPaused(p.id, a.n);
-    return `<div class="tr"><span class="led${a.on && !off ? "" : " off"}"></span><div><div class="n">${esc(a.n)}</div><div class="task">${esc(off ? "Paused" : a.task)}</div></div><span class="scope">this machine</span></div>`;
+    return `<div class="tr"><span class="led${a.on && !off ? "" : " off"}"></span><div><div class="n">${esc(a.n)}</div><div class="task">${esc(off ? "Paused" : a.task)}</div></div><span class="scope">${inCloud ? "Nexy Cloud" : "this machine"}</span></div>`;
   }).join("") || `<div class="empty">None yet.</div>`;
   const recos = $("#recos");
   if (recos && p) {
     const runnable = p.tasks.filter((t) => !t.human && t.s !== "done" && !isPaused(p.id, t.who)).length;
     const mine = p.tasks.filter((t) => t.human && t.s !== "done").length;
     const recs: [string, string, string][] = [];
-    if (runnable && !S.running) recs.push(["Run the next tasks", `${runnable} task${runnable === 1 ? "" : "s"} Nexy can do on this machine`, "start the team"]);
+    if (runnable && !S.running) recs.push(["Run the next tasks", `${runnable} task${runnable === 1 ? "" : "s"} Nexy can do${onMachine}`, "start the team"]);
     if (mine) recs.push(["Clear what is yours", `${mine} task${mine === 1 ? "" : "s"} only you can do`, "show the tasks"]);
     recos.innerHTML = recs.map(([t, sub, cmd]) => `<div class="rrec" data-cmd="${esc(cmd)}"><b>${esc(t)}</b><small>${esc(sub)}</small></div>`).join("") || `<div class="empty">Nothing to suggest right now.</div>`;
     $$(".rrec", recos).forEach((r) => r.addEventListener("click", () => void send(r.dataset.cmd!)));
@@ -1393,10 +1393,10 @@ async function playBuild(text: string): Promise<void> {
   const { push, pushBlock, showArtifact, autopilot, playDeck, setChatProject } = captureWork();
   const holder = push(
     "ai",
-    `Reading the objective and planning it out on this machine. This takes a few minutes — the model is doing the thinking here, not in a datacentre.<div class="feednote" style="margin-top:8px">Planning…</div>`,
+    `${inCloud ? "Reading the objective and planning it out. This takes a minute or two." : "Reading the objective and planning it out on this machine. This takes a few minutes — the model is doing the thinking here, not in a datacentre."}<div class="feednote" style="margin-top:8px">Planning…</div>`,
   );
   try {
-    const d = await api<{ project?: UpstreamProject; error?: string }>("/api/apps/startup/api/pm/projects", {
+    const d = await api<{ project?: UpstreamProject; error?: string }>(projectsApi, {
       method: "POST",
       body: JSON.stringify({ objective: text }),
     });
@@ -1407,7 +1407,7 @@ async function playBuild(text: string): Promise<void> {
     setChatProject(p.id);
 
     holder.querySelector(".bub")!.innerHTML =
-      `On it. I planned it out on this machine and I am working through it now, one task at a time. ` +
+      (inCloud ? `On it. The plan is ready and the team is working through it. ` : `On it. I planned it out on this machine and I am working through it now, one task at a time. `) +
       `I will stop only if something needs you.`;
 
     const block = pushBlock(
@@ -1426,7 +1426,7 @@ async function playBuild(text: string): Promise<void> {
     showArtifact(planArtifact(p));
     markStarted(block, "Running on autopilot.");
     void autopilot(p);
-    if (/\b(deck|slides?|presentation)\b/i.test(text)) await playDeck(text, p.tasks.map((t) => t.t));
+    if (!inCloud && /\b(deck|slides?|presentation)\b/i.test(text)) await playDeck(text, p.tasks.map((t) => t.t));
   } catch (e) {
     failedReply(holder.querySelector(".bub")!, "I could not build the plan this time. It usually works on a second try.",
       errText(e), () => void playBuild(text));
@@ -1434,7 +1434,7 @@ async function playBuild(text: string): Promise<void> {
 }
 
 async function objectiveOf(p: Project): Promise<string> {
-  const d = await api<{ project?: UpstreamProject }>(`/api/apps/startup/api/pm/projects/${encodeURIComponent(p.id)}`);
+  const d = await api<{ project?: UpstreamProject }>(`${projectsApi}/${encodeURIComponent(p.id)}`);
   return d.project?.objective ?? "";
 }
 
@@ -1465,7 +1465,10 @@ async function autopilotRun(p: Project): Promise<void> {
   pushBlock(ui.el);
   const show = (state: "running" | "paused" | "finished", note?: string) => { const c = count(); ui.set(c.done, c.total, state, note); };
   show("running");
-  const server = await followServer(p, show).catch((e: Error) => { console.warn("[nexy] autopilot on the box unavailable; running from this tab", e); return "unsupported" as const; });
+  const server = await followServer(p, show).catch((e: Error) => { console.warn("[nexy] autopilot on the box unavailable; running from this tab", e);
+    // Nexy Cloud always has it: a lost connection is not a reason to run the same tasks from here as well
+    if (inCloud) { show("paused", "The connection dropped. Resume to go on."); return "stopped" as const; }
+    return "unsupported" as const; });
   if (server === "paused" || server === "stopped") { saveChat(); return; }
   let waits = 0, waitingOn = "";
   // a task this loop already ran is never picked again: the project's task list can be swapped
@@ -1554,7 +1557,7 @@ async function addRole(asked: string): Promise<void> {
   if (!role) {
     push(
       "ai",
-      `<b>${esc(a)}</b> is not a role Own Startup can staff. Its team is a fixed roster: ${ROSTER.map(esc).join(", ")}. ` +
+      `<b>${esc(a)}</b> is not a role ${projectsApp} can staff. Its team is a fixed roster: ${ROSTER.map(esc).join(", ")}. ` +
         `Nothing was changed.`,
     );
     return;
@@ -1582,7 +1585,7 @@ async function addRole(asked: string): Promise<void> {
 // a finished task's work: a structured result opens on the right, a short one sits in the chat
 function resultHtml(title: string, out: string, show: typeof showArtifact): string {
   if (out && structured(out)) {
-    show(markdownArtifact({ title: `${slugOf(title)}.md`, meta: `Own Startup · ${title.slice(0, 40)} · on device`, md: out }));
+    show(markdownArtifact({ title: `${slugOf(title)}.md`, meta: `${projectsApp} · ${title.slice(0, 40)}${onDevice}`, md: out }));
     return `<b>${esc(title)}</b> is done. ${inline(firstPart(out).slice(0, 220))}<br><span class="faint">The full result is ${ON_RIGHT}.</span>`;
   }
   return out
@@ -1595,11 +1598,11 @@ function resultHtml(title: string, out: string, show: typeof showArtifact): stri
 // without the worker; the caller then runs the plan from this tab as before.
 async function followServer(p: Project, show: (state: "running" | "paused" | "finished", note?: string) => void): Promise<"done" | "paused" | "stopped" | "unsupported"> {
   const { push, showArtifact, saveChat } = captureWork();
-  const base = `/api/apps/startup/api/pm/projects/${encodeURIComponent(p.id)}`;
+  const base = `${projectsApi}/${encodeURIComponent(p.id)}`;
   const skip = [...new Set(p.tasks.map((t) => t.who))].filter((w) => isPaused(p.id, w));
   const r = await fetch(`${base}/autopilot`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "start", skip }) });
   if (r.status === 404 || r.status === 405) return "unsupported";
-  if (!r.ok) { show("paused", `Autopilot did not start (${httpMsg(r.status)}). Resume to try again.`); return "stopped"; }
+  if (!r.ok) { show("paused", `Autopilot did not start (${(inCloud && String((await r.json().catch(() => null))?.error ?? "")) || httpMsg(r.status)}). Resume to try again.`); return "stopped"; }
   const seen = new Set(p.tasks.filter((t) => t.s === "done").map((t) => t.id));
   for (;;) {
     if (S.paused) {
@@ -1632,7 +1635,7 @@ async function followServer(p: Project, show: (state: "running" | "paused" | "fi
     if (state === "done") { S.running = ""; return "done"; }
     if (state === "stopped") { S.running = ""; show("paused", `Stopped: ${full.autopilot?.error ?? "a task did not run"}. Resume to try again.`); return "stopped"; }
     if (state === "paused") { S.running = ""; show("paused", "Paused."); return "paused"; }
-    show("running", cur ? `Now: ${cur.t} (on this machine; it carries on if you close this tab)` : "Starting…");
+    show("running", cur ? `Now: ${cur.t} (${inCloud ? "" : "on this machine; "}it carries on if you close this tab)` : "Starting…");
   }
 }
 
@@ -1646,9 +1649,9 @@ async function runTask(taskId: string, p: Project | undefined = P()): Promise<"d
   S.running = t.t;
   t.s = "doing";
   renderBoard();
-  const holder = push("ai", `Running <b>${esc(t.t)}</b> on this machine…`);
+  const holder = push("ai", `Running <b>${esc(t.t)}</b>${onMachine}…`);
   try {
-    const d = await api<{ task?: { result?: unknown }; output?: unknown; result?: unknown; content?: unknown }>(`/api/apps/startup/api/pm/projects/${p.id}/run`, {
+    const d = await api<{ task?: { result?: unknown }; output?: unknown; result?: unknown; content?: unknown }>(`${projectsApi}/${p.id}/run`, {
       method: "POST",
       body: JSON.stringify({ taskId }),
     });
@@ -1912,7 +1915,7 @@ async function playBoardEdit(i: { kind: string; title: string; role?: string; st
   try {
     if (i.kind === "addTask") {
       const d = await api<{ task?: { title: string }; placement?: string; note?: string }>(
-        `/api/apps/startup/api/pm/projects/${encodeURIComponent(p.id)}/tasks`,
+        `${projectsApi}/${encodeURIComponent(p.id)}/tasks`,
         { method: "POST", body: JSON.stringify({ title: i.title }) },
       );
       bub.innerHTML =
@@ -1940,7 +1943,7 @@ async function playBoardEdit(i: { kind: string; title: string; role?: string; st
         : toHuman ? { owner: "human" } : { role: target };
 
       const res = await api<{ changed?: string[]; task?: { role?: string; owner?: string } }>(
-        `/api/apps/startup/api/pm/projects/${encodeURIComponent(p.id)}/tasks/${encodeURIComponent(match.id)}`,
+        `${projectsApi}/${encodeURIComponent(p.id)}/tasks/${encodeURIComponent(match.id)}`,
         { method: "PATCH", body: JSON.stringify(body) },
       );
 
@@ -2768,7 +2771,7 @@ async function send(text: string, shown?: HTMLElement): Promise<void> {
       const p = P();
       if (!p) push("ai", "There is no project open to start. Tell me what you want built, or open a project first.");
       else if (!p.tasks.some((t) => t.s !== "done")) push("ai", "Every task on this plan is already done.");
-      else if (S.running) push("ai", `Already running <b>${esc(S.running)}</b>. One model is resident on this machine, so tasks go one at a time.`);
+      else if (S.running) push("ai", `Already running <b>${esc(S.running)}</b>. ${inCloud ? "It starts the next one by itself." : "One model is resident on this machine, so tasks go one at a time."}`);
       else setTimeout(() => void autopilot(p), 0);
     } else if (intent.kind === "pausePlan") {
       pausePlan();
@@ -2815,7 +2818,8 @@ async function send(text: string, shown?: HTMLElement): Promise<void> {
       push("ai", esc(notHereYet(intent.deliverable === "diagram" ? "Drawing diagrams" : "Building websites and apps")));
     } else if (intent.kind === "build" && !hasApp("startup")) {
       notOffered("asked_project");
-      push("ai", esc(notHereYet("Running projects with a team of agents")));
+      push("ai", teamsNeedPlan ? `A team of agents that plans a project and works through it comes with Premium. <a href="/_auth/plans">See the plans</a>.`
+        : esc(notHereYet("Running projects with a team of agents")));
     } else if (intent.kind === "generate") {
       S.eta = { start: Date.now(), ms: typicalMs("image") };
       await playGenerate(intent.medium, intent.prompt);
@@ -3151,7 +3155,7 @@ async function boot(): Promise<void> {
   window.addEventListener("nexy:send", (e) => void send(String((e as CustomEvent).detail)));
   window.addEventListener("nexy:open-doc", (e) => {
     const d = (e as CustomEvent<{ title: string; who: string; md: string }>).detail;
-    showArtifact(markdownArtifact({ title: `${slugOf(d.title)}.md`, meta: `Own Startup · ${d.who} · on device`, md: d.md }));
+    showArtifact(markdownArtifact({ title: `${slugOf(d.title)}.md`, meta: `${projectsApp} · ${d.who}${onDevice}`, md: d.md }));
   });
   window.addEventListener("nexy:review", (e) => {
     const d = (e as CustomEvent<{ pid: string; taskId: string; verdict: string }>).detail;

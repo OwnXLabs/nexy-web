@@ -5,6 +5,8 @@ import { APPS } from "../lib/apps";
 import { localVoice } from "../lib/voice";
 import { builderAvailable } from "../lib/local-build";
 import { boxAllowed, keeps, pickAllowed } from "../lib/box";
+import { gateTeams } from "../lib/gate-turn";
+import { teamsHere } from "../lib/team/run";
 import { guestHere, guestOn, sharedHere, sharedImagesUrl } from "../lib/guest";
 // a computer without an Own1 runs chat only, plus speech when it has it; the page hides what isn't here
 const local = process.env.NEXY_STUDIOS === "off";
@@ -23,8 +25,10 @@ const ids = APPS.map((a) => a.id);
 // images made on the shared Own 1 this computer's AI runs on, through the app's router; on Nexy Cloud, on a
 // computer someone shares with it, through its model network
 const sharedImages = (local || cloud) && !ids.includes("images") && !!sharedImagesUrl();
-const apps = [...ids, ...(voice ? ["voice"] : []), ...(builder ? ["builder"] : []), ...(sharedImages ? ["images"] : [])].join(" ");
-const projects = APPS.some((a) => a.id === "startup");
+// projects with a team of agents: Own Startup's on an Own1, Nexy's own on Nexy Cloud for people on a plan
+const teams = cloud && teamsHere() ? gateTeams(Astro.request) : "no";
+const apps = [...ids, ...(teams === "yes" ? ["startup"] : []), ...(voice ? ["voice"] : []), ...(builder ? ["builder"] : []), ...(sharedImages ? ["images"] : [])].join(" ");
+const projects = teams === "yes" || APPS.some((a) => a.id === "startup");
 const beta = process.env.NEXY_BETA === "1";
 // web search: an Own1 has its own; a computer only when one is configured
 const search = !local || !!process.env.NEXY_SEARXNG_URL;
@@ -40,7 +44,7 @@ const guest = local && guestHere();
 const on = local && sharedHere() ? guestOn() : "";
 ---
 <!DOCTYPE html>
-<html lang="en" data-place={cloud ? "cloud" : local ? "computer" : "own1"} data-apps={apps} data-beta={beta ? "1" : undefined} data-guest={guest ? "1" : undefined} data-guest-on={on || undefined} data-images={sharedImages ? "shared" : undefined} data-voice={voice ? "local" : undefined} data-search={search ? "1" : undefined} data-version={version} data-app-shot={shot ? "1" : undefined} data-box={box ? "1" : undefined} data-keeps={keep === "no" ? undefined : keep} data-engines={engines ? "1" : undefined} data-caps={caps}>
+<html lang="en" data-place={cloud ? "cloud" : local ? "computer" : "own1"} data-apps={apps} data-beta={beta ? "1" : undefined} data-guest={guest ? "1" : undefined} data-guest-on={on || undefined} data-images={sharedImages ? "shared" : undefined} data-voice={voice ? "local" : undefined} data-search={search ? "1" : undefined} data-version={version} data-app-shot={shot ? "1" : undefined} data-box={box ? "1" : undefined} data-teams={teams === "plan" ? "plan" : undefined} data-keeps={keep === "no" ? undefined : keep} data-engines={engines ? "1" : undefined} data-caps={caps}>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -163,7 +167,7 @@ const on = local && sharedHere() ? guestOn() : "";
       <div class="rst">Nexy recommends</div><div id="recos"></div>
     </div>
     <div class="psec" data-sec="team"><div class="rst">Team on it</div><div id="rAgents"></div></div>
-    <div class="psec" data-sec="where"><div class="rst">Where this project lives</div><div class="loc"><span class="led"></span><div class="l"><span id="rLoc">Own 1, this desk</span><small>history, files, agents and memory are here</small></div></div><div class="faint" style="font-size:11.5px;line-height:1.5;margin-top:8px">Move takes everything with it: history, files, agents, permissions and memory. This machine becomes a window.</div><button class="btn" style="margin-top:12px" id="moveBtn2">Move this project</button></div>
+    <div class="psec" data-sec="where" hidden={cloud}><div class="rst">Where this project lives</div><div class="loc"><span class="led"></span><div class="l"><span id="rLoc">Own 1, this desk</span><small>history, files, agents and memory are here</small></div></div><div class="faint" style="font-size:11.5px;line-height:1.5;margin-top:8px">Move takes everything with it: history, files, agents, permissions and memory. This machine becomes a window.</div><button class="btn" style="margin-top:12px" id="moveBtn2">Move this project</button></div>
   </div>
 </aside>
 
@@ -173,11 +177,11 @@ const on = local && sharedHere() ? guestOn() : "";
   <div class="mb">
     <div class="field"><label>Name</label><input id="npName" placeholder="Investor update"></div>
     <div class="field"><label>What should Nexy do first?</label><textarea id="npGoal" rows="3" placeholder="Pull September numbers from the vault, draft a one-page update, and prepare a three-slide summary."></textarea></div>
-    <div class="field"><label>Where it lives</label>
+    <div class="field" hidden={cloud}><label>Where it lives</label>
       <div class="opt sel" data-loc="Own 1, this desk"><span class="led"></span><div class="l">Own 1, this desk<small>Everything stays on this machine</small></div></div>
       <div class="opt" data-loc="OwnCloud, EU-West"><span class="led cloud"></span><div class="l">OwnCloud, EU-West<small>For heavy jobs; you approve each cost</small></div></div>
     </div>
-    <div class="field"><label>Privacy</label><div class="opt sel" data-priv="0"><span class="led"></span><div class="l">Regular<small>Runs on device; cloud and outside apps only when you approve them</small></div></div><div class="opt" data-priv="1"><span class="led warn"></span><div class="l">Ultra-private<small>Encrypted at rest. Never leaves this device: no cloud, no outside apps, no publishing</small></div></div></div>
+    <div class="field" hidden={cloud}><label>Privacy</label><div class="opt sel" data-priv="0"><span class="led"></span><div class="l">Regular<small>Runs on device; cloud and outside apps only when you approve them</small></div></div><div class="opt" data-priv="1"><span class="led warn"></span><div class="l">Ultra-private<small>Encrypted at rest. Never leaves this device: no cloud, no outside apps, no publishing</small></div></div></div>
   </div>
   <div class="mf"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="button" id="npCreate">Create and start</button></div>
 </div></div>

@@ -19,3 +19,10 @@ export function gateKeeps(request: Request): "yes" | "signin" | "no" {
   const k = TRUST_GATE_USER ? request.headers.get("x-nexy-keeps") : null;
   return k === "yes" || k === "signin" ? k : "no";
 }
+
+// may this person run a team of agents: their plan says, and the gate knows it. "plan": with one, they may;
+// "clock": the gate itself, keeping their team at work
+export function gateTeams(request: Request): "yes" | "plan" | "clock" | "no" {
+  const k = TRUST_GATE_USER ? request.headers.get("x-nexy-teams") : null;
+  return k === "yes" || k === "plan" || k === "clock" ? k : "no";
+}
